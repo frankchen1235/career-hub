@@ -12,7 +12,7 @@ test('offline file contains the real dashboard before JavaScript execution',()=>
  assert.match(markup,/<h1>Application overview<\/h1>/);
  assert.match(markup,/8/);assert.match(markup,/<table>/);assert.match(markup,/Recent applications/);
  assert.ok(!markup.includes('<div id="root"></div>'));
- assert.match(markup,/2026 FALL/);assert.ok(!html.includes('无法加载对话历史记录'));
+ assert.match(markup,/2026 fall/i);assert.ok(!html.includes('无法加载对话历史记录'));
 });
 test('downloaded edition uses self-contained classic scripts without module loading',()=>{
  assert.equal(scripts.length,2);assert.ok(!html.includes('<script type="module">'));assert.ok(!html.includes('<script src='));

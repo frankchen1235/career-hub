@@ -47,7 +47,7 @@ test('records, immutable PDFs, attachments, exports, backups and queue all stay 
   await initializeWorkspace(f.dataRoot);
   const store = new JsonStore(f.dataRoot), bytes = Buffer.from('%PDF-1.4\nSynthetic resume\n%%EOF');
   const resume = await addResume(store, {requestId: 'separate-resume-001', category: 'AI', name: 'Example.pdf', base64: bytes.toString('base64')});
-  const request = {requestId: 'separate-submit-001', expectedVersion: 0, confirmedSubmitted: true, submittedBy: 'agent', submissionState: 'submitted', company: 'Example', role: 'AI Engineer', category: 'AI', appliedAt: '2026-12-05', url: 'https://example.test/jobs/1', resumeId: resume.id};
+  const request = {requestId: 'separate-submit-001', expectedVersion: 0, confirmedSubmitted: true, campaign: 'Job search', submittedBy: 'agent', submissionState: 'submitted', company: 'Example', role: 'AI Engineer', category: 'AI', appliedAt: '2026-12-05', url: 'https://example.test/jobs/1', resumeId: resume.id};
   await enqueueSubmission(f.dataRoot, request);
   const headers = {origin: 'http://127.0.0.1:5174', 'content-type': 'application/json', 'oai-authenticated-user-id': 'local-owner', 'oai-authenticated-user-email': 'owner@example.test'};
   await createSubmissionConsumer({root: f.dataRoot, save: async p => {
@@ -88,8 +88,8 @@ test('migration preserves IDs, versions, history, all material bytes and pending
   await initializeWorkspace(f.appRoot);
   const store = new JsonStore(f.appRoot), bytes = Buffer.from('%PDF-1.4\nMigration fixture\n%%EOF');
   const resume = await addResume(store, {requestId: 'migrate-resume-001', category: 'SDE', name: 'Fixture.pdf', base64: bytes.toString('base64')});
-  const saved = await saveApplication(store, {requestId: 'migrate-manual-001', expectedVersion: 0, company: 'Example', role: 'Software Engineer', category: 'SDE', url: 'https://example.test/jobs/1', submissionState: 'needs_manual', submittedBy: 'agent', failureReason: 'Fixture'});
-  await enqueueSubmission(f.appRoot, {requestId: 'migrate-confirmed-001', applicationId: saved.applicationId, expectedVersion: saved.version, confirmedSubmitted: true, submittedBy: 'agent', submissionState: 'submitted', company: 'Example', role: 'Software Engineer', category: 'SDE', appliedAt: '2026-12-05', url: 'https://example.test/jobs/1', resumeId: resume.id});
+  const saved = await saveApplication(store, {requestId: 'migrate-manual-001', expectedVersion: 0, company: 'Example', role: 'Software Engineer', category: 'SDE', url: 'https://example.test/jobs/1', submissionState: 'needs_manual', campaign: 'Job search', submittedBy: 'agent', failureReason: 'Fixture'});
+  await enqueueSubmission(f.appRoot, {requestId: 'migrate-confirmed-001', applicationId: saved.applicationId, expectedVersion: saved.version, confirmedSubmitted: true, campaign: 'Job search', submittedBy: 'agent', submissionState: 'submitted', company: 'Example', role: 'Software Engineer', category: 'SDE', appliedAt: '2026-12-05', url: 'https://example.test/jobs/1', resumeId: resume.id});
   for (const dir of ['attachments', 'assignments', 'interview-prep', 'exports', 'work', 'logs']) {
     await mkdir(path.join(f.appRoot, dir), {recursive: true});
     await writeFile(path.join(f.appRoot, dir, 'fixture.txt'), 'Fictional ' + dir);
@@ -138,7 +138,7 @@ test('unfinished migration cannot become an active workspace or accept queued su
   assert.throws(() => resolveRuntimePaths({...f, env: {}}), /incomplete/);
   await rm(path.join(f.dataRoot, '.local/migration.json'));
   const release = await acquireRuntimeLease(f.dataRoot, 'migration');
-  try {await assert.rejects(enqueueSubmission(f.dataRoot, {requestId: 'blocked-submission-001', expectedVersion: 0, confirmedSubmitted: true, submittedBy: 'agent', submissionState: 'submitted', company: 'Example', role: 'AI Engineer', category: 'AI', appliedAt: '2026-12-05', url: 'https://example.test/jobs/1', resumeId: 'fixture'}), /migration is in progress/);}
+  try {await assert.rejects(enqueueSubmission(f.dataRoot, {requestId: 'blocked-submission-001', expectedVersion: 0, confirmedSubmitted: true, campaign: 'Job search', submittedBy: 'agent', submissionState: 'submitted', company: 'Example', role: 'AI Engineer', category: 'AI', appliedAt: '2026-12-05', url: 'https://example.test/jobs/1', resumeId: 'fixture'}), /migration is in progress/);}
   finally {await release();}
 });
 

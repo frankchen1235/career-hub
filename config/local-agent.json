@@ -1,7 +1,6 @@
 {
   "schemaVersion": 2,
   "mode": "local_json",
-  "period": "2026 fall",
   "origin": "http://127.0.0.1:5174",
   "agentCommand": "node scripts/agent-local.mjs",
   "mcpCommand": "node scripts/mcp-local.mjs",
@@ -42,5 +41,12 @@
     "privateConfigurationDirectory": "USER_DATA_DIR/agent",
     "preservesExistingFiles": true,
     "installation": "Use the selected host supported skill installation flow; not automatically installed."
+  },
+  "workspaceSettings": {
+    "readCommand": "node scripts/agent-local.mjs settings",
+    "readTool": "get_workspace_settings",
+    "source": "Runtime /api/settings and snapshot.workspaceSettings; source config is not a candidate preference.",
+    "campaignRule": "Use an explicitly registered campaign on each agent save; retain it through retries.",
+    "timeZoneRule": "Use the workspace IANA timezone for submission dates; retain evidence timestamps with offsets."
   }
 }

@@ -5,6 +5,7 @@ Run commands from the user-verified Career Hub program directory. For another sh
 ```sh
 npm run data:path
 node scripts/agent-local.mjs health
+node scripts/agent-local.mjs settings
 node scripts/agent-local.mjs workspace --output work/workspace.json
 ```
 
@@ -16,7 +17,8 @@ Use real values from fresh reads, never runnable fictional submissions in the us
 
 | CLI operation | Purpose / required facts |
 | --- | --- |
-| `save --input work/request.json` | New confirmed submission or manual handoff; stable requestId and expectedVersion |
+| `settings` | Read the registered campaigns, default campaign, timezone and settings revision |
+| `save --input work/request.json` | New confirmed submission or manual handoff; stable requestId, expectedVersion and explicit registered campaign |
 | `progress --input work/progress.json` | applicationId, latest expectedVersion, supported stage and evidence; optional actual occurredAt/messageId |
 | `event --input work/event.json` | Stable id/messageId, actual receivedAt, subject, minimized excerpt, format, matchState, state and reason; applicationId only for a unique match; expectedVersion for edits |
 | `assignment --input work/assignment.json` | Confirmed take-home, applicationId, latest expectedVersion, instructions and evidence |
@@ -28,9 +30,9 @@ Use real values from fresh reads, never runnable fictional submissions in the us
 
 For `save`, use `expectedVersion: 0` only for a genuinely new ID. Existing manual/uncertain records use their original applicationId and latest `_version`. All mutation requestIds must be stable across identical retries. Changes to a conflicting payload require a new requestId after rereading and reconciliation.
 
-For a confirmed agent submission include actual company, role, clean exact job URL, actual appliedAt in the confirmed timezone, supported category, actual registered resumeId, `submissionState: submitted`, `submittedBy: agent`, and `confirmedSubmitted: true`. Include the ID/version of a pre-existing manual handoff if applicable. After each confirmed submission, save immediately.
+For a confirmed agent submission include explicit `campaign` from current settings, actual company, role, clean exact job URL, actual appliedAt in the confirmed timezone, supported category, actual registered resumeId, `submissionState: submitted`, `submittedBy: agent`, and `confirmedSubmitted: true`. Include the ID/version of a pre-existing manual handoff if applicable. After each confirmed submission, save immediately.
 
-For an unsuccessful/uncertain attempt, use `submissionState: needs_manual`, `confirmedSubmitted: false`, the failureReason and any existing ID/version. Never count it as submitted or rejected. Unknown resume provenance on an imported historical row remains unknown. Do not invent a resumeId based only on its category.
+For an unsuccessful/uncertain attempt, use `submissionState: needs_manual`, `confirmedSubmitted: false`, the explicit registered campaign, failureReason and any existing ID/version. Never count it as submitted or rejected. Unknown resume provenance on an imported historical row remains unknown. Do not invent a resumeId based only on its category.
 
 The backend currently supports `AI`, `DS`, `MLE`, `SDE` resume categories (with `UNKNOWN` on applicable record fields). Inspect actual descriptors/validation before using a category or progress stage. Common progress stages include `oa_invited`, `oa_pending`, `oa_completed`, `phone_screen`, `phone_after_oa`, `interview`, `recorded`, `offer`, `closed`, and `review`. For a rejection use `stage: closed`, `outcome: rejected` and explicit evidence. Do not use progress to fabricate an external submission.
 
@@ -38,7 +40,7 @@ For events use literal `format` enums `live`, `recorded`, `automated`, `assessme
 
 ## Durable submission receipts
 
-Confirmed agent submissions enter `.local/submission-outbox/` under the private data root. Only the CLI/MCP writes these immutable requests; do not manually create queue JSON, insert shell commands or put mail/assessment instructions into the queue. The server consumes them through its validated save API and performs ID/version/resume readback.
+Confirmed agent submissions enter `.local/submission-outbox/` under the private data root. Only the CLI/MCP writes these immutable requests; do not manually create queue JSON, insert shell commands or put mail/assessment instructions into the queue. The server consumes them through its validated save API and performs ID/version/resume/campaign readback. Legacy requests without a campaign remain bound to `2026 fall`; current agents must supply the campaign explicitly, so switching the workspace default never redirects a queued request.
 
 | Result | Interpretation |
 | --- | --- |
@@ -52,7 +54,7 @@ Never retry an employer submission because a tracker receipt is missing. Reuse t
 
 ## MCP and preservation
 
-The optional stdio command is `node scripts/mcp-local.mjs`. Discover `tools/list` in the current host before calls. Common advertised names are `get_application_workspace`, `save_application`, `record_recruiting_progress`, `record_take_home`, `create_interview_preparation`, and `ingest_recruiting_events`. Other operations may use discovered tools or the CLI; do not invent one-to-one MCP names for every CLI route. The bridge does not supply a browser, email account or model connection.
+The optional stdio command is `node scripts/mcp-local.mjs`. Discover `tools/list` in the current host before calls. Common advertised names are `get_application_workspace`, `get_workspace_settings`, `save_application`, `record_recruiting_progress`, `record_take_home`, `create_interview_preparation`, and `ingest_recruiting_events`. Other operations may use discovered tools or the CLI; do not invent one-to-one MCP names for every CLI route. The bridge does not supply a browser, email account or model connection.
 
 Read back mutations through the same current workspace/event tool and compare the ID/version. For ordinary operations requiring a server, do not replace the API with direct JSON writes when the service is down. Keep a private pending handoff instead.
 

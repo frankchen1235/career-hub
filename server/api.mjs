@@ -73,6 +73,12 @@ export async function handleApi(req,env){
   if(path==='/api/agent/sync'&&req.method==='POST'){const input=await body(req),db=requireDb(env);return json(await synchronizeTracker({db,owner,input,current:await currentSnapshot(db,owner),validate:validateSnapshot}));}
   if(path==='/api/revision'&&req.method==='GET'){const snapshot=await currentSnapshot(env.DB,owner);return json(await revisionManifest(env.DB,owner,snapshot));}
   if(path==='/api/sync'&&req.method==='POST'){const input=await body(req),db=requireDb(env);return json(await synchronizeTracker({db,owner,input,current:await currentSnapshot(db,owner),validate:validateSnapshot}));}
+  if(path==='/api/settings'){
+   const db=requireDb(env);if(db.storage!=='json'||!db.getWorkspaceSettings)fail('Workspace settings are available in the local server edition.',409);
+   if(req.method==='GET')return json(await db.getWorkspaceSettings());
+   if(req.method==='POST')return json(await db.saveWorkspaceSettings(await body(req)));
+   fail('Use GET or POST for workspace settings.',405);
+  }
   if(path==='/api/state'&&req.method==='GET'){
    const db=env.DB;const snapshot=await currentSnapshot(db,owner);const events=await allEvents(db,owner);const sessions=db?await listDocs(db,owner,'session'):[];const contexts=db?await listDocs(db,owner,'context'):[];
    return json({snapshot,events,sessions:sessions.slice(0,100),contexts,classifications:db?await listDocs(db,owner,'classification'):[],connections:{database:!!db,offline:!!env.OFFLINE_PREVIEW,storage:env.OFFLINE_STORAGE||(env.OFFLINE_PREVIEW?'indexeddb':'server'),gmail:'agent_bridge',gmailScan:{lookbackDays:14,query:'Agent-authorized recruiting correspondence, all folders',complete:false,reviewedMessages:0},ai:!!(env.OPENAI_API_KEY&&env.OPENAI_MODEL),model:env.OPENAI_MODEL||null,excel:'snapshot',agent:snapshot.lastSync?'connected':'mcp_endpoint',autoRefreshSeconds:15,lastSync:snapshot.lastSync?.receipt||null},user:{email:req.headers.get('oai-authenticated-user-email')}});

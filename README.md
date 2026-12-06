@@ -49,6 +49,10 @@ npm run demo
 
 Open the generated `outputs/CareerHub.html`. Keep its generated `LICENSE` and `THIRD_PARTY_NOTICES.md` companions when sharing the preview. This browser-local preview has no mailbox connection and does not synchronize changes to the Node server. For fictional data in the real local server, use `npm run init:demo` **instead of** `npm run init` with an uninitialized data directory.
 
+## Workspace settings
+
+Open **Settings** in the local app to name your workspace, choose a timezone and region, add campaigns and select a default. Calendar dates remain unchanged; timestamp displays follow the selected timezone. Existing applications are never relabeled by a default change. See [settings and verification](docs/WORKSPACE-SETTINGS.md).
+
 ## How the agent fits
 
 The model and skill handle interpretation, matching and workflow decisions. CLI/API code validates and persists the resulting operations. The host provides the model, browser, upload tools, connected mailbox and candidate authorization; Career Hub does not bundle those accounts or sessions.
@@ -93,12 +97,13 @@ Start with a read-only request:
 Once connected and authorized, the agent can use the shared adapters:
 
 ```sh
+node scripts/agent-local.mjs settings
 node scripts/agent-local.mjs workspace --output work/workspace.json
 node scripts/agent-local.mjs save --input work/request.json
 node scripts/agent-local.mjs sync-status
 ```
 
-The save input must follow the documented contract and contain actual evidence and resume IDs. Relative `work/` paths resolve under the private data directory, regardless of the shell directory. A cloud-only agent cannot reach another computer's localhost or files; this version has no cloud bridge. Mailbox review uses the host's connection and can record minimized, uniquely matched evidence; no mailbox watcher or scheduled monitoring is included.
+The save input must follow the documented contract and contain actual evidence, resume IDs and an explicit registered `campaign` for agent submissions. Relative `work/` paths resolve under the private data directory, regardless of the shell directory. A cloud-only agent cannot reach another computer's localhost or files; this version has no cloud bridge. Mailbox review uses the host's connection and can record minimized, uniquely matched evidence; no mailbox watcher or scheduled monitoring is included.
 
 See [agent setup](docs/AGENT-SKILL.md) and [integration contracts](docs/AGENT-INTEGRATION.md).
 
@@ -125,7 +130,7 @@ The privacy audit checks source and generated HTML for common identifiers and se
 ## Current boundaries
 
 - Local, single-user development preview. Its local-owner identity is not Internet-facing authentication; keep the listener on loopback.
-- The backend currently supports the `2026 fall` campaign. Campaign and timezone settings remain future work.
+- Configure the workspace name, IANA timezone, region and registered campaigns in Settings. New empty workspaces start with `Job search`; legacy workspaces retain their original campaign labels. Historical records keep their campaign when the default changes.
 - Browser, ATS, mailbox and agent-host compatibility must be verified per setup. No universal compatibility is claimed.
 - Guided interview practice works without a model. AI practice needs separately configured process environment settings; the service installer does not put API keys in its plist.
 - The optional background installer is macOS-specific. Installation UX, first-run settings and release packaging remain product work.

@@ -5,7 +5,7 @@ import {isAgentSubmission, enqueueSubmission, submissionStatus} from '../local/s
 
 const [command, ...args] = process.argv.slice(2);
 const get = k => {const i = args.indexOf(k); return i < 0 ? null : args[i + 1];};
-const routes = {save: '/api/applications/save', progress: '/api/progress', assignment: '/api/assignments/create', 'assignment-update': '/api/assignments/update', prepare: '/api/preparation/create', 'import-preview': '/api/import/preview', 'import-commit': '/api/import/commit', classification: '/api/classification', context: '/api/context', event: '/api/event', resume: '/api/resumes/add', export: '/api/export'};
+const routes = {save: '/api/applications/save', progress: '/api/progress', assignment: '/api/assignments/create', 'assignment-update': '/api/assignments/update', prepare: '/api/preparation/create', 'import-preview': '/api/import/preview', 'import-commit': '/api/import/commit', classification: '/api/classification', context: '/api/context', event: '/api/event', resume: '/api/resumes/add', export: '/api/export', 'settings-save': '/api/settings'};
 
 try {
   const paths = resolveRuntimePaths();
@@ -13,14 +13,14 @@ try {
   if (command === 'sync-status') {
     console.log(JSON.stringify(await submissionStatus(root, get('--request-id')), null, 2));
   } else {
-    if (!['workspace', 'health', ...Object.keys(routes)].includes(command)) throw Error('Commands: workspace [--output file], health, sync-status [--request-id id], ' + Object.keys(routes).join(', ') + ' --input request.json');
+    if (!['workspace', 'health', 'settings', ...Object.keys(routes)].includes(command)) throw Error('Commands: workspace [--output file], health, settings, sync-status [--request-id id], ' + Object.keys(routes).join(', ') + ' --input request.json');
     const input = get('--input');
     if (routes[command] && !input) throw Error('--input is required; use a stable requestId and current version.');
     const raw = input ? await readFile(agentFilePath(paths, input), 'utf8') : undefined;
     const payload = raw ? JSON.parse(raw) : null;
     let queued;
     if (command === 'save' && isAgentSubmission(payload)) queued = await enqueueSubmission(root, payload);
-    const endpoint = queued ? '/api/submission-outbox/flush' : command === 'workspace' ? '/api/state' : command === 'health' ? '/api/health' : routes[command];
+    const endpoint = queued ? '/api/submission-outbox/flush' : command === 'workspace' ? '/api/state' : command === 'health' ? '/api/health' : command === 'settings' ? '/api/settings' : routes[command];
     let response;
     try {
       response = await runtimeRequest(paths, origin, endpoint, {

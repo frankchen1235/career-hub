@@ -1,3 +1,4 @@
+import {campaignLabel, LEGACY_CAMPAIGN} from '../shared/workspace-settings.mjs';
 import {mkdir, readFile, open, rename, link, unlink, readdir, lstat} from 'node:fs/promises';
 import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
@@ -12,6 +13,7 @@ const key = requestId => hash(String(requestId));
 export const isAgentSubmission = p => p?.submittedBy === 'agent' && p?.submissionState === 'submitted' && p?.confirmedSubmitted === true;
 
 function validate(p) {
+  if (p?.campaign !== undefined) campaignLabel(p.campaign);
   if (!isAgentSubmission(p) || !/^[\w:-]{8,150}$/.test(p.requestId || '') ||
       !Number.isInteger(p.expectedVersion) || p.expectedVersion < 0 ||
       !['DS', 'MLE', 'SDE', 'AI'].includes(p.category) ||
@@ -104,11 +106,11 @@ export function createSubmissionConsumer({root, save, readApplication, onError =
         if (!result?.applicationId || !Number.isInteger(result.version)) throw error('Save response lacks an application ID/version.', 502);
         const actual = await readApplication(result.applicationId);
         const fields = ['company', 'role', 'category', 'url', 'appliedAt', 'resumeId', 'submissionState', 'submittedBy'];
-        if (actual?.id !== result.applicationId || actual?._version !== result.version || actual?.sheet !== '2026 fall' || fields.some(k => actual[k] !== payload[k])) {
+        if (actual?.id !== result.applicationId || actual?._version !== result.version || actual?.sheet !== (payload.campaign ?? LEGACY_CAMPAIGN) || fields.some(k => actual[k] !== payload[k])) {
           throw error('Saved record readback differs. Review this application; do not resubmit externally.', 409);
         }
         await atomic(receiptFile, {requestId: payload.requestId, state: 'verified', confirmedSaved: true,
-          applicationId: result.applicationId, version: result.version, resumeId: actual.resumeId,
+          applicationId: result.applicationId, version: result.version, resumeId: actual.resumeId, campaign: actual.sheet,
           verifiedAt: new Date().toISOString(), result});
       } catch (e) {
         const retry = !e.status || e.status >= 500 || e.status === 429;

@@ -62,10 +62,18 @@ test('live HTTP serves program assets and external materials, and CLI/MCP share 
   assert.match(html, /<title>Career Hub<\/title>/);
   assert.deepEqual(Buffer.from(await (await fetch(origin + '/api/file?path=' + encodeURIComponent(resume.path))).arrayBuffer()), bytes);
   assert.equal((await fetch(origin + '/api/file?path=' + encodeURIComponent('resumes/../../package.json'))).status, 400);
+  const initialSettings = await (await fetch(origin + '/api/settings')).json();
+  assert.equal(initialSettings.activeCampaign, 'Job search');
+  const {schemaVersion, _version, updatedAt, ...settingsFields} = initialSettings;
+  const settingsSave = await fetch(origin + '/api/settings', {method: 'POST', headers: {origin, 'content-type': 'application/json'}, body: JSON.stringify({requestId: 'http-settings-update-001', expectedVersion: _version, settings: {...settingsFields, workspaceName: 'Demo HTTP workspace', campaigns: ['Job search', '2027 spring'], activeCampaign: '2027 spring', timeZone: 'Asia/Shanghai'}})});
+  assert.equal(settingsSave.status, 200);
   await mkdir(path.join(dataRoot, 'work'));
-  const request = {requestId: 'http-agent-submit-001', expectedVersion: 0, company: 'Example HTTP', role: 'AI Engineer', category: 'AI', url: 'https://example.test/jobs/http', appliedAt: '2026-12-05', confirmedSubmitted: true, submittedBy: 'agent', submissionState: 'submitted', resumeId: resume.id};
+  const request = {requestId: 'http-agent-submit-001', expectedVersion: 0, company: 'Example HTTP', role: 'AI Engineer', category: 'AI', url: 'https://example.test/jobs/http', appliedAt: '2026-12-05', confirmedSubmitted: true, campaign: 'Job search', submittedBy: 'agent', submissionState: 'submitted', resumeId: resume.id};
   await writeFile(path.join(dataRoot, 'work/request.json'), JSON.stringify(request));
   const cli = args => spawnSync(process.execPath, [path.join(APP_ROOT, 'scripts/agent-local.mjs'), ...args], {cwd: unrelatedCwd, env, encoding: 'utf8', timeout: 10000});
+  const settingsRead = cli(['settings']);
+  assert.equal(settingsRead.status, 0, settingsRead.stderr);
+  assert.equal(JSON.parse(settingsRead.stdout).timeZone, 'Asia/Shanghai');
   const saved = cli(['save', '--input', 'work/request.json']);
   assert.equal(saved.status, 0, saved.stdout + saved.stderr);
   assert.equal(JSON.parse(saved.stdout).version, 1);
@@ -74,12 +82,17 @@ test('live HTTP serves program assets and external materials, and CLI/MCP share 
   assert.equal(read.status, 0, read.stdout + read.stderr);
   const workspace = JSON.parse(await readFile(path.join(dataRoot, 'work/nested/workspace.json'), 'utf8'));
   assert.equal(workspace.snapshot.applications.length, 1);
+  assert.equal(workspace.snapshot.applications[0].sheet, 'Job search');
+  assert.equal(workspace.settings.activeCampaign, '2027 spring');
   assert.equal(workspace.connections.userDataDirectory, dataRoot);
   const mcp = spawnSync(process.execPath, [path.join(APP_ROOT, 'scripts/mcp-local.mjs')], {cwd: unrelatedCwd, env, input: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: 'get_application_workspace', arguments: {}}}) + '\n', encoding: 'utf8', timeout: 10000});
   assert.equal(mcp.status, 0, mcp.stdout + mcp.stderr);
   const rpc = JSON.parse(mcp.stdout);
   assert.ok(rpc.result?.content, mcp.stdout + mcp.stderr);
   assert.equal(JSON.parse(rpc.result.content[0].text).snapshot.applications.length, 1);
+  const settingsMcp = spawnSync(process.execPath, [path.join(APP_ROOT, 'scripts/mcp-local.mjs')], {cwd: unrelatedCwd, env, input: JSON.stringify({jsonrpc: '2.0', id: 2, method: 'tools/call', params: {name: 'get_workspace_settings', arguments: {}}}) + '\n', encoding: 'utf8', timeout: 10000});
+  assert.equal(settingsMcp.status, 0, settingsMcp.stderr);
+  assert.equal(JSON.parse(JSON.parse(settingsMcp.stdout).result.content[0].text).activeCampaign, '2027 spring');
   const bad = await fetch(origin + '/api/applications/save', {method: 'POST', headers: {origin, 'content-type': 'application/json', 'x-career-hub-data-directory': encodeURIComponent(path.join(base, 'wrong'))}, body: JSON.stringify({...request, requestId: 'http-wrong-root-001'})});
   assert.equal(bad.status, 409);
   const otherRoot = path.join(base, 'other-data');
@@ -94,7 +107,7 @@ test('live HTTP serves program assets and external materials, and CLI/MCP share 
   // Replacing the program directory must retain all data and exact PDF references.
   const stopped = once(child, 'exit'); child.kill('SIGTERM'); await stopped;
   const installedCopy = path.join(base, 'replacement-program');
-  for (const name of ['app', 'local', 'server', 'scripts', 'examples', 'dist', 'package.json']) await cp(path.join(APP_ROOT, name), path.join(installedCopy, name), {recursive: true});
+  for (const name of ['app', 'local', 'shared', 'server', 'scripts', 'examples', 'dist', 'package.json']) await cp(path.join(APP_ROOT, name), path.join(installedCopy, name), {recursive: true});
   const replacementHealth = await startServer(installedCopy);
   assert.equal(replacementHealth.userDataDirectory, dataRoot);
   const replacementRead = spawnSync(process.execPath, [path.join(installedCopy, 'scripts/agent-local.mjs'), 'workspace'], {cwd: unrelatedCwd, env, encoding: 'utf8', timeout: 10000});
@@ -103,6 +116,8 @@ test('live HTTP serves program assets and external materials, and CLI/MCP share 
   assert.equal(retained.snapshot.applications[0].id, workspace.snapshot.applications[0].id);
   assert.equal(retained.snapshot.applications[0]._version, 1);
   assert.equal(retained.resumes[0].id, resume.id);
+  assert.equal(retained.settings.timeZone, 'Asia/Shanghai');
+  assert.equal(retained.settings.workspaceName, 'Demo HTTP workspace');
   assert.deepEqual(Buffer.from(await (await fetch(origin + '/api/file?path=' + encodeURIComponent(resume.path))).arrayBuffer()), bytes);
   assert.equal((await submissionStatus(dataRoot, request.requestId)).confirmedSaved, true);
   await assert.rejects(access(path.join(installedCopy, 'data')), {code: 'ENOENT'});

@@ -33,7 +33,7 @@ The same environment setting applies to initialization, the server, CLI, MCP and
 | Relative path under user data root | Contents |
 | --- | --- |
 | `agent/` | Private candidate profile, preferences, confirmed answers and connection details; setup never replaces existing files |
-| `data/2026-fall/` | Five authoritative JSON/JSONL files and transaction locks/recovery journal |
+| `data/2026-fall/` | Five authoritative JSON/JSONL files and transaction locks/recovery journal; this compatibility directory now stores all registered campaigns |
 | `resumes/` | Immutable resume PDFs referenced by registered IDs |
 | `attachments/` | Application attachments |
 | `assignments/` | Confirmed take-home briefs and materials, created lazily |
@@ -76,3 +76,7 @@ An older copy containing local data cannot silently initialize an unrelated empt
 Replacing or recloning program files does not move the default user data directory. A custom directory must be configured again for the new terminal/agent; the installed service retains the absolute directory selected at installation. To move the program location used by a LaunchAgent, uninstall/reinstall that product service from the appropriate copy; moving source files does not rewrite an installed LaunchAgent automatically.
 
 Back up the entire user data root while the product server and publishing agents are stopped, including referenced materials and private outbox receipts. The per-save `backups/` snapshots contain records; they are not a substitute for backing up resume PDFs and attachments. Uninstalling a service preserves user data. Never commit the user data directory to Git.
+
+## Workspace metadata
+
+The `workspaceSettings` object in applications.json contains a settings schema/version, workspace name, region, IANA timezone, registered campaign labels and default campaign. It uses the same locks, atomic commit journal, backups and revision notifications as records. No extra settings file or data move is required. Older data without this object is read with legacy-compatible defaults and is not rewritten by merely opening the app. Saving settings adds metadata without relabeling applications, renaming directories or changing material references. See [Workspace settings](WORKSPACE-SETTINGS.md).

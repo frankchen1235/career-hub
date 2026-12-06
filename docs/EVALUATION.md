@@ -8,7 +8,9 @@ Run `npm test`, the Python unittest command in the README, and `npm run audit:pu
 
 The GitHub workflow sets `CAREER_HUB_REQUIRE_LOOPBACK=1` so an unavailable loopback listener fails CI rather than skipping integration coverage. A green local run does not prove both hosted operating-system jobs have run; consult the actual Actions results after pushing.
 
-The local release-preparation run passed **72 Node tests and 3 Python tests**, with zero skips. A separate clean source copy installed from the lockfile using an empty npm cache and passed the same tests, including required loopback HTTP. Empty initialization and private agent setup were also exercised there. These are local macOS results; the hosted macOS/Linux matrix has not run yet.
+The initial local release-preparation run passed **72 Node tests and 3 Python tests**, with zero skips. A separate clean source copy installed from the lockfile using an empty npm cache and passed the same tests, including required loopback HTTP. Empty initialization and private agent setup were also exercised there. These are local macOS results; consult GitHub Actions for the hosted macOS/Linux results.
+
+The workspace-settings change subsequently passed **81 Node tests and 3 Python tests**, including required loopback HTTP with CLI/MCP settings reads, application/material preservation, imports and campaign-bound outbox verification. Manual browser checks in an isolated fictional workspace verified saved settings after reload, original/new campaign lists, new-record default selection, retained drafts after another tab updates settings, and invalid-timezone rejection. See [workspace verification](WORKSPACE-SETTINGS.md).
 
 ## Fictional agent scenario checks
 

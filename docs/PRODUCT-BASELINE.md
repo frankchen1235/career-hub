@@ -8,7 +8,7 @@ Excluded: inherited Git history, live application data, resume PDFs, recruiting-
 
 Isolation defaults: port 5174; service com.careerhub.public; logs under the user data root; runtime workspace outside this checkout, under the platform user-data directory or an explicit CAREER_HUB_DATA_DIR. No background service is installed by preparing or building the directory.
 
-Next milestones: configurable campaigns/timezones, first-run settings, stronger local agent authorization, installation UX and public release review. This preparation is not a completed public release.
+Next milestones: full candidate onboarding, stronger local agent authorization, installation UX and public release review. This preparation is not a completed public release.
 
 Validation commands and scope are documented in EVALUATION.md; release checks should be rerun for each source revision. Coverage includes blank agent-profile setup with exclusive creation, preservation of existing profile/spreadsheet/PDF bytes, initialization, verified migration, server identity checks, durable outbox handling, real loopback HTTP with CLI/MCP, material downloads, and replacing program files while retaining external user data. The reusable skill passed structure validation and fictional offline decision checks. Source and generated-preview privacy checks passed. Optional LaunchAgent configuration is previewed without installing a service; skill evaluation does not submit real applications or modify real mail.
 
@@ -17,3 +17,5 @@ Program/data separation now includes shared path resolution across initializatio
 The reusable candidate-neutral workflow is packaged under skills/career-hub-agent with private templates prepared by npm run agent:setup. It preserves separately installed personal skills and does not inherit historical candidate facts or authorization. Host-specific installation and browser/mail capability checks remain explicit setup steps; see AGENT-SKILL.md.
 
 Release preparation adds a GitHub Actions matrix, fictional UI screenshots, an architecture overview, explicit evaluation scope and third-party dependency notices. The project uses MIT; dependency licenses are preserved separately. No remote upload or hosted CI run is implied.
+
+Workspace settings now support registered campaign labels, a default campaign, IANA timezone, region and workspace name. They are versioned metadata in applications.json, shared by UI/CLI/MCP, with a legacy read fallback that does not rewrite records. The historical data/2026-fall directory remains a compatibility storage path, independent of campaign selection. See WORKSPACE-SETTINGS.md.
