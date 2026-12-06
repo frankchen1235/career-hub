@@ -1,0 +1,4 @@
+interface:
+  display_name: "Career Hub Agent"
+  short_description: "Manage authorized job workflows with Career Hub"
+  default_prompt: "Use $career-hub-agent to check my Career Hub connection and prepare an application plan without submitting anything."

@@ -1,0 +1,39 @@
+{
+  "name": "career-hub-public",
+  "version": "0.1.0-dev",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && node app/local-server.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "start": "node scripts/build.mjs && node app/local-server.mjs",
+    "agent": "node scripts/agent-local.mjs",
+    "mcp": "node scripts/mcp-local.mjs",
+    "service:install": "node scripts/service-macos.mjs install",
+    "service:status": "node scripts/service-macos.mjs status",
+    "service:start": "node scripts/service-macos.mjs start",
+    "service:stop": "node scripts/service-macos.mjs stop",
+    "service:restart": "node scripts/service-macos.mjs restart",
+    "service:uninstall": "node scripts/service-macos.mjs uninstall",
+    "init": "node scripts/init-workspace.mjs",
+    "init:demo": "node scripts/init-workspace.mjs --demo",
+    "demo": "node scripts/build.mjs --demo",
+    "audit:public": "node scripts/audit-public.mjs",
+    "data:path": "node scripts/data-path.mjs",
+    "data:migrate": "node scripts/migrate-data.mjs",
+    "agent:setup": "node scripts/setup-agent.mjs"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.4"
+  },
+  "description": "A local job-search workspace with AI agent integration.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24"
+  }
+}

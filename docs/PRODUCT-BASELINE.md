@@ -1,0 +1,17 @@
+# Product baseline
+
+Positioning: a local job-search workspace with AI agent integration, unifying applications, recruiting progress, resume versions and interview preparation.
+
+Included in this preparation: reusable source, local JSON API, resume registry, submission outbox, CLI/MCP integration, optional macOS LaunchAgent installer, empty initialization, synthetic demo fixtures, local/demo builds and tests.
+
+Excluded: inherited Git history, live application data, resume PDFs, recruiting-email exports, attachments, backups, operational handoff files, logs, credentials, hosted project bindings and environment-specific deployment scaffolding.
+
+Isolation defaults: port 5174; service com.careerhub.public; logs under the user data root; runtime workspace outside this checkout, under the platform user-data directory or an explicit CAREER_HUB_DATA_DIR. No background service is installed by preparing or building the directory.
+
+Next milestones: configurable campaigns/timezones, first-run settings, stronger local agent authorization, installation UX, CI, license selection and public release review. This preparation is not a completed public release.
+
+Validation: 71 Node tests and 3 Python tests passed. Coverage includes blank agent-profile setup with exclusive creation, preservation of existing profile/spreadsheet/PDF bytes, initialization, verified migration, server identity checks, durable outbox handling, real loopback HTTP with CLI/MCP, material downloads, and replacing program files while retaining external user data. The reusable skill passed structure validation and fictional offline decision checks. Source and generated-preview privacy checks passed. Optional LaunchAgent configuration is previewed without installing a service; skill evaluation does not submit real applications or modify real mail.
+
+Program/data separation now includes shared path resolution across initialization/server/CLI/MCP/service, a verified non-destructive migration command, a runtime lease, service identity checks and external working/log/receipt paths. See DATA-STORAGE.md.
+
+The reusable candidate-neutral workflow is packaged under skills/career-hub-agent with private templates prepared by npm run agent:setup. It preserves separately installed personal skills and does not inherit historical candidate facts or authorization. Host-specific installation and browser/mail capability checks remain explicit setup steps; see AGENT-SKILL.md.

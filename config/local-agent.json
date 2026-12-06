@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "mode": "local_json",
+  "period": "2026 fall",
+  "origin": "http://127.0.0.1:5174",
+  "agentCommand": "node scripts/agent-local.mjs",
+  "mcpCommand": "node scripts/mcp-local.mjs",
+  "backgroundService": {
+    "label": "com.careerhub.public",
+    "installCommand": "npm run service:install",
+    "statusCommand": "npm run service:status",
+    "logs": "USER_DATA_DIR/logs"
+  },
+  "submissionSync": {
+    "directory": "USER_DATA_DIR/.local/submission-outbox",
+    "publishCommand": "node scripts/agent-local.mjs save --input work/request.json",
+    "statusCommand": "node scripts/agent-local.mjs sync-status --request-id REQUEST_ID",
+    "drainIntervalSeconds": 2,
+    "successRule": "Only a verified backend ID/version/resume readback proves synchronization."
+  },
+  "authority": "Local JSON; no spreadsheet or hosted dashboard is a second writer.",
+  "gmail": "External agent capability. This application has no mailbox credentials or unattended mailbox watcher.",
+  "userData": {
+    "pathCommand": "npm run data:path",
+    "environmentVariable": "CAREER_HUB_DATA_DIR",
+    "requireAbsolutePath": true,
+    "mustBeOutsideProgram": true,
+    "defaults": {
+      "macOS": "~/Library/Application Support/CareerHubPublic",
+      "Windows": "%APPDATA%/CareerHubPublic",
+      "Linux": "$XDG_DATA_HOME/career-hub-public or ~/.local/share/career-hub-public"
+    },
+    "recordsRelativePath": "data/2026-fall",
+    "migrationCommand": "npm run data:migrate",
+    "migrationSource": "This product directory only, unless --from is explicitly supplied.",
+    "migrationRule": "Verified copy; source preserved; never overwrite a destination."
+  },
+  "publicSkill": {
+    "name": "career-hub-agent",
+    "directory": "skills/career-hub-agent",
+    "setupCommand": "npm run agent:setup",
+    "privateConfigurationDirectory": "USER_DATA_DIR/agent",
+    "preservesExistingFiles": true,
+    "installation": "Use the selected host supported skill installation flow; not automatically installed."
+  }
+}

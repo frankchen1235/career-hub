@@ -1,0 +1,18 @@
+# Agent integration
+
+Career Hub provides local record management. An external agent supplies job-search, browser, email and model tools under the user's own authorization.
+
+1. Run `npm run data:path` to identify the external user data directory. Use the same `CAREER_HUB_DATA_DIR` and `PORT` as the service, create private input/output files in its `work/`, start the local service on 127.0.0.1:5174 and read the current workspace. The adapters check the service identity before sending data; they refuse a different program/data directory.
+2. Deduplicate the exact employer, role and requisition before any separately authorized application.
+3. Obtain the actual resumeId from the registry. Upload resume PDFs through the UI; preserve immutable versions.
+4. After observing a role-bound external success confirmation, run the `save` CLI operation with a stable requestId, current expectedVersion, real identity/date/URL, category, resumeId, `submittedBy: "agent"`, `submissionState: "submitted"` and `confirmedSubmitted: true`.
+5. Verify the returned application ID/version. When transport is unavailable, the queue remains pending; inspect `sync-status --request-id REQUEST_ID` for the service-written readback receipt.
+6. Reconcile conflicts by rereading. Identical retries retain their requestId; changed requests use a different one. Never resubmit to an employer to repair tracker metadata.
+
+The optional `node scripts/mcp-local.mjs` stdio adapter exposes the same backend operations. Host-specific MCP configuration and connections are not installed automatically.
+
+Use progress/event operations for explicit, uniquely matched recruiting evidence. The confirmed-submission queue accepts no mail, assessments, shell commands or guessed submissions. Recorded interviews and automated screening are distinct from human live interviews. Creating a take-home brief does not authorize execution or delivery of the assignment.
+
+See [Data storage](DATA-STORAGE.md) for platform defaults, custom directories and migration. `CAREER_DESK_ROOT` is retired in this product; it never selects the program or user data root. A source upgrade must preserve the external data directory and immutable relative material references.
+
+A reusable host skill is bundled as `skills/career-hub-agent/`. See [Agent skill setup](AGENT-SKILL.md) for private templates and installation boundaries. `npm run agent:setup` creates missing profile/preferences/confirmed-answer/connection files under the external `agent/` directory without replacing user-owned content. These are agent-readable configurations; they are not a completed frontend settings feature.

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "timeZone": null,
+  "campaign": null,
+  "search": {
+    "roleCategories": [],
+    "jobTitles": [],
+    "locations": [],
+    "experienceLevels": [],
+    "workArrangements": [],
+    "maxPostingAgeHours": null,
+    "willingToRelocate": null,
+    "travelPercentLimit": null,
+    "salaryExpectation": null
+  },
+  "followUps": {
+    "afterApplicationBatch": false,
+    "initialLookbackDays": 14,
+    "overlapDays": 2,
+    "includeSpamWhenAuthorized": true
+  }
+}

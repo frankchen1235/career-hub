@@ -1,0 +1,46 @@
+import {handleApi} from '../server/api.mjs';
+import {saveApplication,recordProgress,createAssignment,updateAssignment,prepareInterview,previewImport,commitImport,addResume,saveAttachment,exportWorkspace} from './operations.mjs';
+async function persistEvent(req,env,p){const r=await handleApi(new Request(new URL('/api/event',req.url),{method:'POST',headers:req.headers,body:JSON.stringify(p)}),env);if(!r.ok)return r;const event=await r.json();if(event.assessmentType==='take_home'&&event.matchState==='linked'&&event.applicationId&&event.state==='invited'){const state=await env.DB.read();const a=state.applications.applications.find(a=>a.id===event.applicationId);await createAssignment(env.DB,{requestId:'take-home-'+event.id.replace(/[^\w:-]/g,'_').slice(0,120),applicationId:a.id,expectedVersion:a._version,confirmedTakeHome:true,title:event.subject,instructions:event.excerpt,evidence:event.reason||event.subject,messageId:event.messageId||event.id,receivedAt:event.receivedAt});}return Response.json(event);}
+const json=(x,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const operations={'/api/applications/save':saveApplication,'/api/progress':recordProgress,'/api/assignments/create':createAssignment,'/api/assignments/update':updateAssignment,'/api/preparation/create':prepareInterview,'/api/import/commit':commitImport,'/api/resumes/add':addResume,'/api/attachments/add':saveAttachment,'/api/export':exportWorkspace};
+const descriptors=[
+ ['save_application','Save a confirmed application, or record an unsuccessful agent attempt for manual completion. Use the same application ID when the user submits it manually. Requires stable requestId, per-application expectedVersion, and confirmedSubmitted=true for a new successful submission.','/api/applications/save'],
+ ['record_recruiting_progress','Record an evidenced stage change. OA invitations do not prove completion; recorded interviews do not count as live interviews.','/api/progress'],
+ ['record_take_home','Record a uniquely matched, confirmed take-home assignment. Creates only its materials directory and brief; does not execute or submit it. Requires confirmedTakeHome, instructions, evidence, and current application version.','/api/assignments/create'],
+ ['update_take_home','Update a take-home task after evidence of work or actual delivery. Submission requires confirmedSubmitted=true.','/api/assignments/update'],
+ ['create_interview_preparation','Create materials only for a confirmed human phone or live interview.','/api/preparation/create'],
+ ['preview_application_import','Preview a merge from the 2026 fall period; never replace unrelated records.','/api/import/preview'],
+ ['commit_application_import','Commit an explicitly reviewed merge with the current preview token.','/api/import/commit']
+];
+const common={requestId:{type:'string',description:'Stable retry ID, 8-150 characters.'},applicationId:{type:'string'},expectedVersion:{type:'integer',minimum:0}};
+const schemas={
+ save_application:{type:'object',properties:{...common,company:{type:'string'},role:{type:'string'},label:{type:'string'},category:{type:'string',enum:['DS','MLE','SDE','AI','UNKNOWN']},url:{type:'string'},source:{type:'string'},location:{type:'string'},appliedAt:{type:'string'},submissionState:{type:'string',enum:['needs_manual','submitted','not_submitted']},confirmedSubmitted:{type:'boolean'},submittedBy:{type:'string',enum:['manual','agent']},resumeId:{type:['string','null']},failureReason:{type:'string'},jd:{type:'string'},notes:{type:'string'}},required:['requestId','expectedVersion'],additionalProperties:false},
+ record_recruiting_progress:{type:'object',properties:{...common,stage:{type:'string'},evidence:{type:'string'},occurredAt:{type:'string'},messageId:{type:'string'},outcome:{type:'string',enum:['closed','rejected','withdrawn']}},required:['requestId','applicationId','expectedVersion','stage','evidence'],additionalProperties:false},
+ record_take_home:{type:'object',properties:{...common,confirmedTakeHome:{type:'boolean'},title:{type:'string'},instructions:{type:'string'},evidence:{type:'string'},messageId:{type:'string'},receivedAt:{type:'string'},dueAt:{type:['string','null']}},required:['requestId','applicationId','expectedVersion','confirmedTakeHome','instructions','evidence'],additionalProperties:false},
+ update_take_home:{type:'object',properties:{...common,assignmentId:{type:'string'},state:{type:'string',enum:['in_progress','submitted','canceled']},confirmedSubmitted:{type:'boolean'},evidence:{type:'string'},occurredAt:{type:'string'}},required:['requestId','applicationId','expectedVersion','assignmentId','state'],additionalProperties:false},
+ create_interview_preparation:{type:'object',properties:common,required:['requestId','applicationId','expectedVersion'],additionalProperties:false},
+ preview_application_import:{type:'object',properties:{applications:{type:'array',items:{type:'object'}},source:{type:'object'}},required:['applications'],additionalProperties:false},
+ commit_application_import:{type:'object',properties:{requestId:common.requestId,applications:{type:'array',items:{type:'object'}},source:{type:'object'},previewToken:{type:'string'},confirmed:{type:'boolean'}},required:['requestId','applications','previewToken','confirmed'],additionalProperties:false}
+};
+export async function localApi(req,env){const pathname=new URL(req.url).pathname;try{
+ if(['/api/sync','/api/snapshot','/api/agent/sync'].includes(pathname))return json({error:'Local JSON is authoritative. Use the reviewed merge import or per-application save; workbook snapshots cannot replace this workspace.'},409);
+ if(pathname==='/api/state'&&req.method==='GET'){const r=await handleApi(req,env);if(!r.ok)return r;const p=await r.json();const s=await env.DB.read();return json({...p,companies:s.companies.companies,resumes:s.resumes.resumes,history:s.events,connections:{...p.connections,database:false,storage:'json',local:true,userDataDirectory:env.DB.root,dataDirectory:env.DB.dataDir,excel:'import_export',agent:'local_api',gmail:'agent_bridge',autoRefreshSeconds:15}});}
+ if(pathname==='/api/event'&&req.method==='POST')return persistEvent(req,env,await req.json());
+ if(pathname==='/api/import/preview'&&req.method==='POST')return json(previewImport(await env.DB.read(),await req.json()));
+ if(operations[pathname]&&req.method==='POST')return json(await operations[pathname](env.DB,await req.json()));
+ if(pathname==='/api/health')return json({ok:true,storage:'json',period:'2026 fall',directory:env.DB.dataDir});
+ if(pathname==='/mcp'&&req.method==='POST'){
+  const p=await req.json();if(p.method==='tools/list'){
+   const old=await handleApi(new Request(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(p)}),env);const rpc=await old.json();rpc.result.tools=rpc.result.tools.filter(t=>!['sync_confirmed_tracker','sync_application_snapshot'].includes(t.name));for(const [name,description] of descriptors)rpc.result.tools.push({name,description,inputSchema:schemas[name]});return json(rpc);
+  }
+  if(p.method==='tools/call'){
+   const name=p.params?.name;const args=p.params?.arguments||{};let result;
+   if(name==='get_application_workspace'){const s=await env.DB.read();result={snapshot:env.DB.snapshot(s),events:await env.DB.listDocs('workspace-owner','event'),classifications:await env.DB.listDocs('workspace-owner','classification'),resumes:s.resumes.resumes,history:s.events,sessions:s.sessions.sessions,contexts:s.applications.applications.map(a=>a.context).filter(Boolean),authority:'Local JSON files; do not write to the former cloud tracker or Excel.'};}
+   else if(name==='ingest_recruiting_events'){if(!Array.isArray(args.events)||args.events.length>50)throw Object.assign(Error('Pass at most 50 events.'),{status:400});result=[];for(const e of args.events){const r=await persistEvent(req,env,e);if(!r.ok)return r;result.push(await r.json());}}
+   else{const descriptor=descriptors.find(d=>d[0]===name);if(descriptor){if(descriptor[2]==='/api/import/preview')result=previewImport(await env.DB.read(),args);else result=await operations[descriptor[2]](env.DB,args);}else if(['sync_confirmed_tracker','sync_application_snapshot'].includes(name))return json({jsonrpc:'2.0',id:p.id,result:{isError:true,content:[{type:'text',text:'Local JSON is authoritative. Use per-application saves or reviewed merge imports.'}]}});else return handleApi(new Request(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(p)}),env);}
+   return json({jsonrpc:'2.0',id:p.id,result:{content:[{type:'text',text:JSON.stringify(result)}]}});
+  }
+  return handleApi(new Request(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(p)}),env);
+ }
+ return handleApi(req,env);
+ }catch(e){return json({error:e.status?e.message:'The local save failed. Existing records have been retained.'},e.status||500);}}

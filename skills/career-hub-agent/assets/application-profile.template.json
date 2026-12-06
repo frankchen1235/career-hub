@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "candidate": {
+    "fullName": null,
+    "email": null,
+    "phone": null,
+    "location": null,
+    "links": [],
+    "education": [],
+    "employment": [],
+    "projects": []
+  },
+  "workAuthorization": {
+    "country": null,
+    "status": null,
+    "requiresSponsorship": null
+  },
+  "availability": {
+    "earliestStartDate": null
+  },
+  "evidence": [],
+  "resumePreferences": []
+}

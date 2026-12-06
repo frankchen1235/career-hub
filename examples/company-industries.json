@@ -1,0 +1,16 @@
+[
+  {
+    "aliases": [
+      "example systems"
+    ],
+    "industry": "Software / AI",
+    "source": "https://example.test/synthetic-demo"
+  },
+  {
+    "aliases": [
+      "example analytics"
+    ],
+    "industry": "Consulting / IT services",
+    "source": "https://example.test/synthetic-demo"
+  }
+]
