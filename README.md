@@ -33,13 +33,16 @@ Requirements: **Node.js 24+**, npm, and Python 3 for spreadsheet export and its 
 
 ```sh
 npm ci
-npm run init
 npm start
 ```
 
-Open [http://127.0.0.1:5174](http://127.0.0.1:5174). Initialization creates an empty workspace and refuses to overwrite existing records. Upload a resume through the UI before recording real agent submissions.
+Open [http://127.0.0.1:5174](http://127.0.0.1:5174). On first launch, the welcome guide helps you choose a data folder, enter your profile, upload PDF resume versions and set your search preferences. No JSON editing or initialization command is needed. You can skip optional details and resumes, resume setup after a restart, and reopen the guide from **Settings → Profile & search preferences**. Existing populated workspaces open normally.
 
-On macOS, user data defaults to `~/Library/Application Support/CareerHubPublic/`. Use `npm run data:path` to inspect the resolved location, or set an absolute `CAREER_HUB_DATA_DIR` outside the checkout. The server, CLI, MCP adapter and service must use the same data directory and port. Port 5174 and the service label `com.careerhub.public` let this product copy coexist with a separate personal instance on 5173.
+The folder browser can select an empty folder or name a new one. Existing data is never overwritten or moved. The selection is remembered outside the program directory and reused by the server, CLI, MCP and service installer. An explicit `CAREER_HUB_DATA_DIR` overrides the remembered location and locks the folder choice for that launch. See [the welcome guide](docs/FIRST-RUN.md).
+
+`npm run init` remains available for command-line setup. Upload a resume through the UI before recording real agent submissions.
+
+Before a folder has been selected, macOS user data defaults to `~/Library/Application Support/CareerHubPublic/`. Use `npm run data:path` to inspect the resolved location, or set an absolute `CAREER_HUB_DATA_DIR` outside the checkout. The server, CLI, MCP adapter and service must use the same data directory and port. Port 5174 and the service label `com.careerhub.public` let this product copy coexist with a separate personal instance on 5173.
 
 For a standalone fictional preview:
 
@@ -88,7 +91,7 @@ npm run agent:setup -- --dry-run
 npm run agent:setup
 ```
 
-This creates only missing blank configuration files under the private user data directory's `agent/`. Fill in your own profile, preferences and confirmed answers. Add the entire `skills/career-hub-agent/` package using your host's supported installation method; installation is host-specific and is not automatic.
+This creates only missing blank configuration files under the private user data directory's `agent/`. The welcome guide fills the private profile and search preferences through the UI. Existing education, employment, projects, confirmed answers and host-owned fields are preserved. Confirmed answers can still be supplied separately by your authorized agent. Add the entire `skills/career-hub-agent/` package using your host's supported installation method; installation is host-specific and is not automatic.
 
 Start with a read-only request:
 
@@ -133,7 +136,7 @@ The privacy audit checks source and generated HTML for common identifiers and se
 - Configure the workspace name, IANA timezone, region and registered campaigns in Settings. New empty workspaces start with `Job search`; legacy workspaces retain their original campaign labels. Historical records keep their campaign when the default changes.
 - Browser, ATS, mailbox and agent-host compatibility must be verified per setup. No universal compatibility is claimed.
 - Guided interview practice works without a model. AI practice needs separately configured process environment settings; the service installer does not put API keys in its plist.
-- The optional background installer is macOS-specific. Installation UX, first-run settings and release packaging remain product work.
+- The optional background installer is macOS-specific. The welcome guide configures a local workspace; release packaging and automatic agent-host connection remain future work.
 
 ## License
 

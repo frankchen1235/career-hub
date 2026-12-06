@@ -1,4 +1,5 @@
 import {handleApi} from '../server/api.mjs';
+import {candidateSettings, saveCandidateSettings} from './candidate-settings.mjs';
 import {saveApplication,recordProgress,createAssignment,updateAssignment,prepareInterview,previewImport,commitImport,addResume,saveAttachment,exportWorkspace} from './operations.mjs';
 async function persistEvent(req,env,p){const r=await handleApi(new Request(new URL('/api/event',req.url),{method:'POST',headers:req.headers,body:JSON.stringify(p)}),env);if(!r.ok)return r;const event=await r.json();if(event.assessmentType==='take_home'&&event.matchState==='linked'&&event.applicationId&&event.state==='invited'){const state=await env.DB.read();const a=state.applications.applications.find(a=>a.id===event.applicationId);await createAssignment(env.DB,{requestId:'take-home-'+event.id.replace(/[^\w:-]/g,'_').slice(0,120),applicationId:a.id,expectedVersion:a._version,confirmedTakeHome:true,title:event.subject,instructions:event.excerpt,evidence:event.reason||event.subject,messageId:event.messageId||event.id,receivedAt:event.receivedAt});}return Response.json(event);}
 const json=(x,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -25,6 +26,16 @@ const schemas={
  commit_application_import:{type:'object',properties:{requestId:common.requestId,applications:{type:'array',items:{type:'object'}},source:{type:'object'},previewToken:{type:'string'},confirmed:{type:'boolean'}},required:['requestId','applications','previewToken','confirmed'],additionalProperties:false}
 };
 export async function localApi(req,env){const pathname=new URL(req.url).pathname;try{
+ if(pathname==='/api/candidate-settings'){
+  if(!req.headers.get('oai-authenticated-user-id')||req.headers.get('oai-authenticated-user-email')!==(env.OWNER_EMAIL||'owner@example.test'))return json({error:'Sign in to open your workspace.'},401);
+  if(req.method==='GET')return json(await candidateSettings(env.DB));
+  if(req.method==='POST'){
+   if(req.headers.get('origin')!==new URL(req.url).origin)return json({error:'Invalid request origin.'},403);
+   if(!req.headers.get('content-type')?.startsWith('application/json'))return json({error:'JSON is required.'},415);
+   return json(await saveCandidateSettings(env.DB,await req.json(),{origin:new URL(req.url).origin}));
+  }
+  return json({error:'Method not allowed.'},405);
+ }
  if(['/api/sync','/api/snapshot','/api/agent/sync'].includes(pathname))return json({error:'Local JSON is authoritative. Use the reviewed merge import or per-application save; workbook snapshots cannot replace this workspace.'},409);
  if(pathname==='/api/state'&&req.method==='GET'){const r=await handleApi(req,env);if(!r.ok)return r;const p=await r.json();const s=await env.DB.read();return json({...p,settings:p.snapshot.workspaceSettings,companies:s.companies.companies,resumes:s.resumes.resumes,history:s.events,connections:{...p.connections,database:false,storage:'json',local:true,userDataDirectory:env.DB.root,dataDirectory:env.DB.dataDir,excel:'import_export',agent:'local_api',gmail:'agent_bridge',autoRefreshSeconds:15}});}
  if(pathname==='/api/event'&&req.method==='POST')return persistEvent(req,env,await req.json());

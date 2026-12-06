@@ -32,7 +32,8 @@
     "recordsRelativePath": "data/2026-fall",
     "migrationCommand": "npm run data:migrate",
     "migrationSource": "This product directory only, unless --from is explicitly supplied.",
-    "migrationRule": "Verified copy; source preserved; never overwrite a destination."
+    "migrationRule": "Verified copy; source preserved; never overwrite a destination.",
+    "rememberedLocation": "Platform default directory/.local/workspace-location.json; explicit process or CLI data directories take precedence."
   },
   "publicSkill": {
     "name": "career-hub-agent",
@@ -48,5 +49,17 @@
     "source": "Runtime /api/settings and snapshot.workspaceSettings; source config is not a candidate preference.",
     "campaignRule": "Use an explicitly registered campaign on each agent save; retain it through retries.",
     "timeZoneRule": "Use the workspace IANA timezone for submission dates; retain evidence timestamps with offsets."
+  },
+  "onboarding": {
+    "url": "http://127.0.0.1:5174",
+    "steps": [
+      "data_directory",
+      "candidate_profile",
+      "resume_upload",
+      "search_preferences"
+    ],
+    "reopen": "Settings > Profile & search preferences",
+    "privateConfiguration": "USER_DATA_DIR/agent",
+    "authorization": "Completing setup does not authorize applications, install a service or connect external accounts."
   }
 }

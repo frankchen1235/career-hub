@@ -14,7 +14,9 @@ macOS background registration is supported. The platform path rules have unit co
 
 Run `npm run data:path` to see the resolved paths without creating a workspace. The data directory must not be inside the program directory or contain the program directory. Symlink aliases are resolved before applying this rule. `CAREER_DESK_ROOT` is no longer accepted by the product because it used to mix program and data paths.
 
-To choose another location, set an **absolute** `CAREER_HUB_DATA_DIR` in every process using this workspace. For example:
+On first launch, the webpage can choose an empty data folder and remember it in `.local/workspace-location.json` under the platform default directory above. This small private locator contains only the selected absolute path. All entrypoints consult it; an explicit `CAREER_HUB_DATA_DIR` or command-line data directory takes precedence. Do not delete this locator when updating the program. It is not a copy of your data. Changing the folder of an existing workspace requires migration; the welcome guide never moves data.
+
+For a process-specific override, set an **absolute** `CAREER_HUB_DATA_DIR` in every process using this workspace. For example:
 
 ```sh
 export CAREER_HUB_DATA_DIR="$HOME/CareerHubData"

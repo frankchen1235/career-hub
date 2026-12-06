@@ -1,7 +1,8 @@
 import path from 'node:path';
 import os from 'node:os';
 import {existsSync, realpathSync, readFileSync, lstatSync} from 'node:fs';
-import {mkdir} from 'node:fs/promises';
+import {mkdir, writeFile, rename, unlink, lstat} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 
 export const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,10 +24,37 @@ export function defaultDataRoot({platform = process.platform, home = os.homedir(
   if (platform === 'win32') return path.join(env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'CareerHubPublic');
   return path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'career-hub-public');
 }
+export function workspaceLocationFile(options = {}) {
+  return path.join(defaultDataRoot(options), '.local', 'workspace-location.json');
+}
+function savedDataRoot(options) {
+  const file = workspaceLocationFile(options);
+  if (!existsSync(file)) return undefined;
+  try {
+    if (lstatSync(path.dirname(file)).isSymbolicLink() || lstatSync(file).isSymbolicLink()) throw Error('Symbolic link.');
+    const value = JSON.parse(readFileSync(file, 'utf8'));
+    if (value.schemaVersion !== 1 || typeof value.dataRoot !== 'string' || !path.isAbsolute(value.dataRoot)) throw Error('Invalid location.');
+    return value.dataRoot;
+  } catch {throw Error('The saved workspace location could not be read. Set CAREER_HUB_DATA_DIR to an explicit absolute path to recover.');}
+}
+export async function rememberDataRoot(dataRoot, options = {}) {
+  const env = options.env ?? process.env;
+  // Explicit environment settings always win and are never changed by the UI.
+  if (env.CAREER_HUB_DATA_DIR) return;
+  const paths = resolveRuntimePaths({...options, dataRoot, env});
+  const file = workspaceLocationFile({...options, env}), folder = path.dirname(file);
+  await mkdir(folder, {recursive: true, mode: 0o700});
+  if ((await lstat(folder)).isSymbolicLink()) throw Error('The workspace location directory cannot be a symbolic link.');
+  const temp = file + '.tmp-' + randomUUID();
+  try {
+    await writeFile(temp, JSON.stringify({schemaVersion: 1, dataRoot: paths.dataRoot}, null, 2) + '\n', {flag: 'wx', mode: 0o600});
+    await rename(temp, file);
+  } finally {await unlink(temp).catch(e => {if (e.code !== 'ENOENT') throw e;});}
+}
 export function resolveRuntimePaths({appRoot = APP_ROOT, dataRoot, platform, home, env = process.env} = {}) {
   if (env.CAREER_DESK_ROOT) throw Error('CAREER_DESK_ROOT is no longer supported in the product. Set CAREER_HUB_DATA_DIR to an absolute user data directory outside the program directory.');
   appRoot = physicalPath(appRoot);
-  const selected = dataRoot ?? env.CAREER_HUB_DATA_DIR ?? defaultDataRoot({platform, home, env});
+  const selected = dataRoot ?? env.CAREER_HUB_DATA_DIR ?? savedDataRoot({platform, home, env}) ?? defaultDataRoot({platform, home, env});
   if (typeof selected !== 'string' || !path.isAbsolute(selected)) throw Error('CAREER_HUB_DATA_DIR must be an absolute path.');
   dataRoot = physicalPath(selected);
   if (contains(appRoot, dataRoot) || contains(dataRoot, appRoot)) throw Error('The user data directory must be separate from the program directory (neither inside it nor its parent).');

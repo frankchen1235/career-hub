@@ -35,9 +35,6 @@ test('live HTTP serves program assets and external materials, and CLI/MCP share 
     }
     await rm(base, {recursive: true, force: true});
   });
-  const uninitialized = spawnSync(process.execPath, [path.join(APP_ROOT, 'app/local-server.mjs')], {cwd: unrelatedCwd, env, encoding: 'utf8', timeout: 10000});
-  assert.equal(uninitialized.status, 1, uninitialized.stdout + uninitialized.stderr);
-  assert.match(uninitialized.stderr, /not initialized/);
   await assert.rejects(access(dataRoot), {code: 'ENOENT'});
   await initializeWorkspace(dataRoot);
   const bytes = Buffer.from('%PDF-1.4\nLive synthetic fixture\n%%EOF');
@@ -107,7 +104,7 @@ test('live HTTP serves program assets and external materials, and CLI/MCP share 
   // Replacing the program directory must retain all data and exact PDF references.
   const stopped = once(child, 'exit'); child.kill('SIGTERM'); await stopped;
   const installedCopy = path.join(base, 'replacement-program');
-  for (const name of ['app', 'local', 'shared', 'server', 'scripts', 'examples', 'dist', 'package.json']) await cp(path.join(APP_ROOT, name), path.join(installedCopy, name), {recursive: true});
+  for (const name of ['app', 'local', 'shared', 'server', 'scripts', 'skills', 'examples', 'dist', 'package.json']) await cp(path.join(APP_ROOT, name), path.join(installedCopy, name), {recursive: true});
   const replacementHealth = await startServer(installedCopy);
   assert.equal(replacementHealth.userDataDirectory, dataRoot);
   const replacementRead = spawnSync(process.execPath, [path.join(installedCopy, 'scripts/agent-local.mjs'), 'workspace'], {cwd: unrelatedCwd, env, encoding: 'utf8', timeout: 10000});
@@ -133,4 +130,66 @@ test('service preview writes only into the chosen user-data working directory an
   assert.ok(preview.includes(dataRoot));
   await assert.rejects(access(path.join(base, 'Library/LaunchAgents')), {code: 'ENOENT'});
   await assert.rejects(manageService('preview', {root: APP_ROOT, dataRoot, userHome: base, previewPath: path.join(APP_ROOT, 'work/unsafe.plist')}), /user data/);
+});
+
+test('fresh HTTP startup completes the four-step guide and retains its profile, preferences and PDF after restart', {timeout: 20000}, async t => {
+  let port;
+  try {port = await availablePort();} catch (e) {if (['EPERM', 'EACCES'].includes(e.code) && process.env.CAREER_HUB_REQUIRE_LOOPBACK !== '1') {t.skip('This environment cannot bind a loopback listener.'); return;} throw e;}
+  const base = physicalPath(await mkdtemp(path.join(os.tmpdir(), 'career-setup-http-'))), dataRoot = path.join(base, 'workspace');
+  const env = {...process.env, CAREER_HUB_DATA_DIR: dataRoot, PORT: String(port)}; delete env.CAREER_DESK_ROOT;
+  const origin = 'http://127.0.0.1:' + port;
+  let child;
+  async function stop() {
+    if (child && child.exitCode === null && child.signalCode === null) {const exited = once(child, 'exit'); child.kill('SIGTERM'); await exited;}
+  }
+  t.after(async () => {await stop(); await rm(base, {recursive: true, force: true});});
+  async function start() {
+    child = spawn(process.execPath, [path.join(APP_ROOT, 'app/local-server.mjs')], {env, stdio: ['ignore', 'pipe', 'pipe']});
+    let log = ''; child.stdout.on('data', b => {log += b;}); child.stderr.on('data', b => {log += b;});
+    for (let n = 0; n < 100; n++) {
+      if (child.exitCode !== null) assert.fail('Setup server exited: ' + log);
+      try {const r = await fetch(origin + '/api/onboarding'); if (r.ok) return r.json();} catch {}
+      await delay(25);
+    }
+    assert.fail('Setup server not ready: ' + log);
+  }
+  const call = (route, body, extra = {}) => fetch(origin + route, {method: 'POST', headers: {origin, 'content-type': 'application/json', ...extra}, body: JSON.stringify(body)});
+  const initial = await start();
+  assert.equal(initial.required, true); assert.equal(initial.initialized, false); assert.equal(initial.directoryLocked, true);
+  await assert.rejects(access(dataRoot), {code: 'ENOENT'});
+  assert.equal((await fetch(origin + '/api/health')).status, 503);
+  assert.equal((await fetch(origin + '/api/state')).status, 503);
+  assert.match(await (await fetch(origin + '/')).text(), /Your space/);
+  assert.equal((await call('/api/onboarding/start', {dataDirectory: dataRoot}, {origin: 'https://other.example.test'})).status, 403);
+  assert.equal((await call('/api/onboarding/start', {dataDirectory: APP_ROOT})).status, 400);
+  await assert.rejects(access(dataRoot), {code: 'ENOENT'});
+  const folderList = await (await fetch(origin + '/api/onboarding/directories?path=' + encodeURIComponent(base))).json();
+  assert.equal(folderList.directory, base);
+  const initializedResponse = await call('/api/onboarding/start', {dataDirectory: dataRoot}); assert.equal(initializedResponse.status, 200);
+  let status = await initializedResponse.json(); assert.equal(status.initialized, true);
+  assert.equal((await call('/api/onboarding/start', {dataDirectory: dataRoot})).status, 200);
+  const {profileFields} = await import('../shared/candidate-settings.mjs');
+  const profile = {...profileFields({}), fullName: 'Demo HTTP candidate', email: 'candidate@example.test', requiresSponsorship: null};
+  const saved = await call('/api/candidate-settings', {requestId: 'http-guide-profile-001', expectedVersion: status.candidate.version, expectedFingerprint: status.candidate.fingerprint, profile});
+  assert.equal(saved.status, 200);
+  const pdf = Buffer.from('%PDF-1.4\nSynthetic welcome resume\n%%EOF');
+  const uploaded = await call('/api/resumes/add', {requestId: 'http-guide-resume-001', category: 'DS', name: 'Demo.pdf', base64: pdf.toString('base64')});
+  assert.equal(uploaded.status, 200); const resume = await uploaded.json();
+  status = await (await fetch(origin + '/api/onboarding')).json();
+  const {schemaVersion, _version, updatedAt, ...settings} = status.settings;
+  const preferences = {roleCategories: ['DS'], jobTitles: [], locations: [], experienceLevels: ['Entry level'], workArrangements: ['Hybrid'], willingToRelocate: false, maxPostingAgeHours: 24, travelPercentLimit: null, salaryExpectation: null};
+  assert.equal((await call('/api/onboarding/remember', {})).status, 200);
+  const completed = await call('/api/candidate-settings', {requestId: 'http-guide-complete-001', expectedVersion: status.candidate.version, expectedFingerprint: status.candidate.fingerprint, preferences, settings: {...settings, workspaceName: 'Demo setup workspace'}, expectedSettingsVersion: _version, completeOnboarding: true});
+  assert.equal(completed.status, 200);
+  assert.equal((await (await fetch(origin + '/api/onboarding')).json()).required, false);
+  assert.deepEqual(Buffer.from(await (await fetch(origin + '/api/file?path=' + encodeURIComponent(resume.path))).arrayBuffer()), pdf);
+  const cli = spawnSync(process.execPath, [path.join(APP_ROOT, 'scripts/agent-local.mjs'), 'workspace'], {env, encoding: 'utf8', timeout: 10000});
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.equal(JSON.parse(cli.stdout).resumes[0].id, resume.id);
+  await stop();
+  const retained = await start(); assert.equal(retained.required, false);
+  assert.equal(retained.candidate.profile.candidate.fullName, 'Demo HTTP candidate');
+  assert.deepEqual(retained.candidate.preferences.search, preferences);
+  assert.equal(retained.resumes[0].id, resume.id);
+  assert.equal(retained.settings.workspaceName, 'Demo setup workspace');
 });
