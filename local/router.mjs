@@ -1,5 +1,7 @@
 import {handleApi} from '../server/api.mjs';
 import {candidateSettings, saveCandidateSettings} from './candidate-settings.mjs';
+import {agentConnectionStatus, connectionPlan, beginAgentCheck, getAgentContext, reportAgentCapabilities} from './agent-connection.mjs';
+import {workflowSection, templateArchive} from './agent-template.mjs';
 import {saveApplication,recordProgress,createAssignment,updateAssignment,prepareInterview,previewImport,commitImport,addResume,saveAttachment,exportWorkspace} from './operations.mjs';
 async function persistEvent(req,env,p){const r=await handleApi(new Request(new URL('/api/event',req.url),{method:'POST',headers:req.headers,body:JSON.stringify(p)}),env);if(!r.ok)return r;const event=await r.json();if(event.assessmentType==='take_home'&&event.matchState==='linked'&&event.applicationId&&event.state==='invited'){const state=await env.DB.read();const a=state.applications.applications.find(a=>a.id===event.applicationId);await createAssignment(env.DB,{requestId:'take-home-'+event.id.replace(/[^\w:-]/g,'_').slice(0,120),applicationId:a.id,expectedVersion:a._version,confirmedTakeHome:true,title:event.subject,instructions:event.excerpt,evidence:event.reason||event.subject,messageId:event.messageId||event.id,receivedAt:event.receivedAt});}return Response.json(event);}
 const json=(x,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -15,6 +17,12 @@ const descriptors=[
  ['commit_application_import','Commit an explicitly reviewed merge with the current preview token.','/api/import/commit']
 ];
 const common={requestId:{type:'string',description:'Stable retry ID, 8-150 characters.'},applicationId:{type:'string'},expectedVersion:{type:'integer',minimum:0}};
+const capabilitySchema={type:'object',properties:{state:{type:'string',enum:['available','unavailable','unknown']},tool:{type:'string',maxLength:120},note:{type:'string',maxLength:400}},required:['state','tool','note'],additionalProperties:false};
+const connectionTools=[
+ {name:'get_agent_context',description:'Read the private candidate profile, preferences, confirmed answers, current workspace settings and registered resume metadata. An optional guide verificationCode records only a connection readback receipt, never an application or external action.',inputSchema:{type:'object',properties:{verificationCode:{type:'string'}},additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
+ {name:'get_agent_workflow',description:'Read the bundled public career-hub-agent instructions or an allowlisted reference. Never supplies another user’s profile or credentials.',inputSchema:{type:'object',properties:{section:{type:'string',enum:['overview','applications','followups','tracking']}},additionalProperties:false},annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
+ {name:'report_agent_capabilities',description:'After a successful connection check, record tool-inventory observations for browser, uploads and mailbox. These are agent-reported, not independently verified. Do not read mail, upload files or start external actions to test capabilities.',inputSchema:{type:'object',properties:{requestId:common.requestId,connectionId:{type:'string'},expectedVersion:common.expectedVersion,verificationCode:{type:'string'},capabilities:{type:'object',properties:{browser:capabilitySchema,uploads:capabilitySchema,mailbox:capabilitySchema},required:['browser','uploads','mailbox'],additionalProperties:false}},required:['requestId','connectionId','expectedVersion','verificationCode','capabilities'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}}
+];
 const schemas={
  get_workspace_settings:{type:'object',properties:{},additionalProperties:false},
  save_application:{type:'object',properties:{...common,campaign:{type:'string',description:'Registered campaign label, read from workspace settings. Pin this for agent submissions.'},company:{type:'string'},role:{type:'string'},label:{type:'string'},category:{type:'string',enum:['DS','MLE','SDE','AI','UNKNOWN']},url:{type:'string'},source:{type:'string'},location:{type:'string'},appliedAt:{type:'string'},submissionState:{type:'string',enum:['needs_manual','submitted','not_submitted']},confirmedSubmitted:{type:'boolean'},submittedBy:{type:'string',enum:['manual','agent']},resumeId:{type:['string','null']},failureReason:{type:'string'},jd:{type:'string'},notes:{type:'string'}},required:['requestId','expectedVersion'],additionalProperties:false},
@@ -26,6 +34,18 @@ const schemas={
  commit_application_import:{type:'object',properties:{requestId:common.requestId,applications:{type:'array',items:{type:'object'}},source:{type:'object'},previewToken:{type:'string'},confirmed:{type:'boolean'}},required:['requestId','applications','previewToken','confirmed'],additionalProperties:false}
 };
 export async function localApi(req,env){const pathname=new URL(req.url).pathname;try{
+ const agentRoute=pathname.startsWith('/api/agent-connection')||['/api/agent-context','/api/agent-verify','/api/agent-template'].includes(pathname);
+ if(agentRoute||pathname==='/mcp'){
+  if(!req.headers.get('oai-authenticated-user-id')||req.headers.get('oai-authenticated-user-email')!==(env.OWNER_EMAIL||'owner@example.test'))return json({error:'Sign in to open your workspace.'},401);
+  if(req.method==='POST'&&(req.headers.get('origin')!==new URL(req.url).origin||!req.headers.get('content-type')?.startsWith('application/json')))return json({error:'Use a same-origin JSON request.'},403);
+ }
+ const runtime={...env.AGENT_RUNTIME,origin:new URL(req.url).origin,transport:req.headers.get('x-career-hub-agent-transport')};
+ if(pathname==='/api/agent-connection'&&req.method==='GET')return json(await agentConnectionStatus(env.DB,runtime));
+ if(pathname==='/api/agent-connection/plan'&&req.method==='POST')return json(await connectionPlan(env.DB,await req.json(),runtime));
+ if(pathname==='/api/agent-connection/check'&&req.method==='POST')return json(await beginAgentCheck(env.DB,await req.json(),runtime));
+ if(pathname==='/api/agent-context'&&req.method==='GET')return json(await getAgentContext(env.DB,{},runtime));
+ if(pathname==='/api/agent-verify'&&req.method==='POST')return json(await getAgentContext(env.DB,await req.json(),runtime));
+ if(pathname==='/api/agent-template'&&req.method==='GET')return new Response(await templateArchive(runtime.appRoot),{headers:{'Content-Type':'application/zip','Content-Disposition':'attachment; filename="career-hub-agent.zip"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  if(pathname==='/api/candidate-settings'){
   if(!req.headers.get('oai-authenticated-user-id')||req.headers.get('oai-authenticated-user-email')!==(env.OWNER_EMAIL||'owner@example.test'))return json({error:'Sign in to open your workspace.'},401);
   if(req.method==='GET')return json(await candidateSettings(env.DB));
@@ -44,11 +64,15 @@ export async function localApi(req,env){const pathname=new URL(req.url).pathname
  if(pathname==='/api/health'){const settings=await env.DB.getWorkspaceSettings();return json({ok:true,storage:'json',period:settings.activeCampaign,campaigns:settings.campaigns,timeZone:settings.timeZone,directory:env.DB.dataDir});}
  if(pathname==='/mcp'&&req.method==='POST'){
   const p=await req.json();if(p.method==='tools/list'){
-   const old=await handleApi(new Request(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(p)}),env);const rpc=await old.json();rpc.result.tools=rpc.result.tools.filter(t=>!['sync_confirmed_tracker','sync_application_snapshot'].includes(t.name));for(const [name,description] of descriptors)rpc.result.tools.push({name,description,inputSchema:schemas[name]});return json(rpc);
+   const old=await handleApi(new Request(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(p)}),env);const rpc=await old.json();rpc.result.tools=rpc.result.tools.filter(t=>!['sync_confirmed_tracker','sync_application_snapshot'].includes(t.name));for(const [name,description] of descriptors)rpc.result.tools.push({name,description,inputSchema:schemas[name]});rpc.result.tools.push(...connectionTools);return json(rpc);
   }
   if(p.method==='tools/call'){
    const name=p.params?.name;const args=p.params?.arguments||{};let result;
-   if(name==='get_application_workspace'){const s=await env.DB.read();const snapshot=env.DB.snapshot(s);result={snapshot,settings:snapshot.workspaceSettings,events:await env.DB.listDocs('workspace-owner','event'),classifications:await env.DB.listDocs('workspace-owner','classification'),resumes:s.resumes.resumes,history:s.events,sessions:s.sessions.sessions,contexts:s.applications.applications.map(a=>a.context).filter(Boolean),authority:'Local JSON files; do not write to the former cloud tracker or Excel.'};}
+   if(connectionTools.some(t=>t.name===name)){
+    try{result=name==='get_agent_context'?await getAgentContext(env.DB,args,runtime):name==='get_agent_workflow'?await workflowSection(args.section,runtime.appRoot):await reportAgentCapabilities(env.DB,args,runtime);}
+    catch(e){return json({jsonrpc:'2.0',id:p.id,result:{isError:true,content:[{type:'text',text:e.status?e.message:'The agent check failed. No connection has been confirmed.'}]}});}
+   }
+   else if(name==='get_application_workspace'){const s=await env.DB.read();const snapshot=env.DB.snapshot(s);result={snapshot,settings:snapshot.workspaceSettings,events:await env.DB.listDocs('workspace-owner','event'),classifications:await env.DB.listDocs('workspace-owner','classification'),resumes:s.resumes.resumes,history:s.events,sessions:s.sessions.sessions,contexts:s.applications.applications.map(a=>a.context).filter(Boolean),authority:'Local JSON files; do not write to the former cloud tracker or Excel.'};}
    else if(name==='ingest_recruiting_events'){if(!Array.isArray(args.events)||args.events.length>50)throw Object.assign(Error('Pass at most 50 events.'),{status:400});result=[];for(const e of args.events){const r=await persistEvent(req,env,e);if(!r.ok)return r;result.push(await r.json());}}
    else{const descriptor=descriptors.find(d=>d[0]===name);if(descriptor){if(descriptor[2]==='/api/settings')result=await env.DB.getWorkspaceSettings();else if(descriptor[2]==='/api/import/preview')result=previewImport(await env.DB.read(),args);else result=await operations[descriptor[2]](env.DB,args);}else if(['sync_confirmed_tracker','sync_application_snapshot'].includes(name))return json({jsonrpc:'2.0',id:p.id,result:{isError:true,content:[{type:'text',text:'Local JSON is authoritative. Use per-application saves or reviewed merge imports.'}]}});else return handleApi(new Request(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(p)}),env);}
    return json({jsonrpc:'2.0',id:p.id,result:{content:[{type:'text',text:JSON.stringify(result)}]}});

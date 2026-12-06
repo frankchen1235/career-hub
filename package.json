@@ -22,7 +22,8 @@
     "audit:public": "node scripts/audit-public.mjs",
     "data:path": "node scripts/data-path.mjs",
     "data:migrate": "node scripts/migrate-data.mjs",
-    "agent:setup": "node scripts/setup-agent.mjs"
+    "agent:setup": "node scripts/setup-agent.mjs",
+    "agent:install-template": "node scripts/install-agent-template.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

@@ -61,5 +61,27 @@
     "reopen": "Settings > Profile & search preferences",
     "privateConfiguration": "USER_DATA_DIR/agent",
     "authorization": "Completing setup does not authorize applications, install a service or connect external accounts."
+  },
+  "agentConnectionGuide": {
+    "entry": "Connections > Connect your agent",
+    "steps": [
+      "host_and_template",
+      "readiness",
+      "configuration",
+      "adapter_readback",
+      "first_task"
+    ],
+    "hosts": [
+      "local_codex",
+      "local_mcp",
+      "cloud_handoff_only"
+    ],
+    "templateInstaller": "node scripts/install-agent-template.mjs --project ABSOLUTE_PROJECT_DIRECTORY",
+    "templateDownload": "/api/agent-template",
+    "contextTool": "get_agent_context",
+    "workflowTool": "get_agent_workflow",
+    "capabilitiesTool": "report_agent_capabilities",
+    "verification": "Current ten-minute challenge, real local adapter readback, bound program/data/origin/template identity; metadata only, not continuous host presence or external-action authorization.",
+    "capabilities": "Agent-reported tool inventory; never independently verified by the guide."
   }
 }

@@ -13,18 +13,19 @@ try {
   if (command === 'sync-status') {
     console.log(JSON.stringify(await submissionStatus(root, get('--request-id')), null, 2));
   } else {
-    if (!['workspace', 'health', 'settings', ...Object.keys(routes)].includes(command)) throw Error('Commands: workspace [--output file], health, settings, sync-status [--request-id id], ' + Object.keys(routes).join(', ') + ' --input request.json');
+    if (!['workspace', 'health', 'settings', 'connection', 'agent-context', 'agent-verify', ...Object.keys(routes)].includes(command)) throw Error('Commands: workspace [--output file], health, settings, connection, agent-context, agent-verify --code CODE, sync-status [--request-id id], ' + Object.keys(routes).join(', ') + ' --input request.json');
     const input = get('--input');
     if (routes[command] && !input) throw Error('--input is required; use a stable requestId and current version.');
-    const raw = input ? await readFile(agentFilePath(paths, input), 'utf8') : undefined;
+    if(command==='agent-verify'&&!/^[a-f0-9]{48}$/.test(get('--code')||''))throw Error('Use agent-verify --code with the current guide verification code.');
+    const raw = command==='agent-verify'?JSON.stringify({verificationCode:get('--code')}):input ? await readFile(agentFilePath(paths, input), 'utf8') : undefined;
     const payload = raw ? JSON.parse(raw) : null;
     let queued;
     if (command === 'save' && isAgentSubmission(payload)) queued = await enqueueSubmission(root, payload);
-    const endpoint = queued ? '/api/submission-outbox/flush' : command === 'workspace' ? '/api/state' : command === 'health' ? '/api/health' : command === 'settings' ? '/api/settings' : routes[command];
+    const endpoint = queued ? '/api/submission-outbox/flush' : command === 'workspace' ? '/api/state' : command === 'health' ? '/api/health' : command === 'settings' ? '/api/settings' : command==='connection'?'/api/agent-connection':command==='agent-context'?'/api/agent-context':command==='agent-verify'?'/api/agent-verify':routes[command];
     let response;
     try {
       response = await runtimeRequest(paths, origin, endpoint, {
-        headers: {Origin: origin, 'content-type': 'application/json'}, method: routes[command] ? 'POST' : 'GET',
+        headers: {Origin: origin, 'content-type': 'application/json','x-career-hub-agent-transport':'cli'}, method: routes[command]||command==='agent-verify' ? 'POST' : 'GET',
         body: queued ? JSON.stringify({requestId: queued.requestId}) : raw});
     } catch (e) {
       if (queued) {

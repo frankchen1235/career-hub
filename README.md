@@ -86,6 +86,10 @@ An application task follows this sequence:
 
 ### Connect your agent
 
+Open **Connections → Connect your agent** for the five-step guide: choose a local host and workflow, check readiness, add the public template/MCP configuration, verify a real adapter readback, and copy a first task. New users also see this optional entry after workspace setup. Browser, upload and mailbox capabilities are reported separately; connecting does not authorize external tasks. See [the agent connection guide](docs/AGENT-CONNECTION-GUIDE.md).
+
+For optional command-line preparation:
+
 ```sh
 npm run agent:setup -- --dry-run
 npm run agent:setup
@@ -136,7 +140,7 @@ The privacy audit checks source and generated HTML for common identifiers and se
 - Configure the workspace name, IANA timezone, region and registered campaigns in Settings. New empty workspaces start with `Job search`; legacy workspaces retain their original campaign labels. Historical records keep their campaign when the default changes.
 - Browser, ATS, mailbox and agent-host compatibility must be verified per setup. No universal compatibility is claimed.
 - Guided interview practice works without a model. AI practice needs separately configured process environment settings; the service installer does not put API keys in its plist.
-- The optional background installer is macOS-specific. The welcome guide configures a local workspace; release packaging and automatic agent-host connection remain future work.
+- The optional background installer is macOS-specific. The welcome and connection guides configure local data and generate agent-host instructions. Applying host configuration and connecting external accounts remain user-controlled; release packaging remains future work.
 
 ## License
 

@@ -104,7 +104,7 @@ test('live HTTP serves program assets and external materials, and CLI/MCP share 
   // Replacing the program directory must retain all data and exact PDF references.
   const stopped = once(child, 'exit'); child.kill('SIGTERM'); await stopped;
   const installedCopy = path.join(base, 'replacement-program');
-  for (const name of ['app', 'local', 'shared', 'server', 'scripts', 'skills', 'examples', 'dist', 'package.json']) await cp(path.join(APP_ROOT, name), path.join(installedCopy, name), {recursive: true});
+  for (const name of ['app', 'local', 'shared', 'server', 'scripts', 'skills', 'examples', 'dist', 'LICENSE', 'package.json']) await cp(path.join(APP_ROOT, name), path.join(installedCopy, name), {recursive: true});
   const replacementHealth = await startServer(installedCopy);
   assert.equal(replacementHealth.userDataDirectory, dataRoot);
   const replacementRead = spawnSync(process.execPath, [path.join(installedCopy, 'scripts/agent-local.mjs'), 'workspace'], {cwd: unrelatedCwd, env, encoding: 'utf8', timeout: 10000});

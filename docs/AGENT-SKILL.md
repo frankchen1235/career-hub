@@ -2,7 +2,7 @@
 
 项目提供独立的 `career-hub-agent`，源码位于 `skills/career-hub-agent/`。它包含求职流程、后端接口说明、邮件证据处理规则和空白资料模板，供使用者接入自己的 agent。
 
-这份公开版本独立于开发者已有的个人 skill。它不会自动安装、替换或启用个人 skill，也不会复制或修改已有的 Excel、简历、申请记录或历史授权。项目尚未发布到远程仓库；公开源码使用 MIT 许可证，依赖声明见根目录 THIRD_PARTY_NOTICES.md。
+这份公开版本独立于开发者已有的个人 skill。它不会自动安装、替换或启用个人 skill，也不会复制或修改已有的 Excel、简历、申请记录或历史授权。公开源码使用 MIT 许可证，依赖声明见根目录 THIRD_PARTY_NOTICES.md。
 
 ## 准备私人配置
 
@@ -24,13 +24,15 @@ npm run agent:setup
 
 空值代表未知；没有预填任何人的姓名、身份、地点、经验年限或薪资。上传简历通过 Career Hub 网页进行，agent 读取实际 resumeId 和版本。不要把填写后的配置复制回 `assets/` 或提交到公共源码中。
 
-这些是 agent 工作流配置，当前由 agent 读取。网页的 Settings 可以设置工作区名称、时区、地区与求职周期；完整个人资料和首次启动引导仍属于后续功能。agent 应先读取后端当前设置，明确指定已登记的 campaign，并保留已有记录的 sheet。私人偏好与工作区设置冲突时先核实，不自动修改历史或设置。
+这些是 agent 工作流配置，当前由 agent 读取。网页的首次启动引导及 Settings 可以填写个人资料、上传简历、设置岗位偏好、工作区名称、时区、地区与求职周期；无需手工编辑 JSON。agent 应先读取后端当前设置，明确指定已登记的 campaign，并保留已有记录的 sheet。私人偏好与工作区设置冲突时先核实，不自动修改历史或设置。
 
 ## 接入 agent
 
+打开 **Connections → Connect your agent** 使用五步向导：选择本地宿主和公开模板、检查准备情况、复制配置、由 Agent 完成真实读回验证、复制首个任务。详见 [Agent connection guide](AGENT-CONNECTION-GUIDE.md)。向导提供仅含公开模板和 MIT 许可证的 ZIP，以及不覆盖已有自定义模板的项目级安装命令。
+
 将整个 `skills/career-hub-agent/` 文件夹按所使用 host 支持的技能安装方式添加进去，并告诉 agent 所选择的 Career Hub 程序目录和用户数据目录。安装目录与程序目录可以不同；不要把私人配置、简历、表格或用户数据目录一并安装到公共技能包中。
 
-支持本地命令的 host 使用现有 CLI；支持相应工具接口的 host 可以配置 `node scripts/mcp-local.mjs` 的 stdio 适配器。两者都需要与服务使用相同的数据目录和端口。具体安装和 MCP 配置方式取决于 host；本项目不自动修改其全局配置，也不承诺所有 host 的技能加载与浏览器能力兼容。
+支持本地命令的 host 使用现有 CLI；MCP Agent 可以通过 `get_agent_context` 读取当前私人资料和偏好，通过 `get_agent_workflow` 读取公开模板及指定参考章节。支持相应工具接口的 host 可以配置 `node scripts/mcp-local.mjs` 的 stdio 适配器。两者都需要与服务使用相同的数据目录和端口。具体安装和 MCP 配置方式取决于 host；本项目不自动修改其全局配置，也不承诺所有 host 的技能加载与浏览器能力兼容。
 
 先让 agent 做一次只读连接检查，读取当前工作区和简历登记，再分别检查它实际拥有的浏览器、文件上传和邮箱能力。配置中存在一个地址不代表这些能力已经连接。纯云端 agent 无法直接访问另一台电脑的 localhost 或文件系统，可以交接证据给已连接的本地 agent；当前没有云端桥接功能。
 

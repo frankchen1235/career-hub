@@ -18,3 +18,8 @@ See [Data storage](DATA-STORAGE.md) for platform defaults, custom directories an
 A reusable host skill is bundled as `skills/career-hub-agent/`. See [Agent skill setup](AGENT-SKILL.md) for private templates and installation boundaries. `npm run agent:setup` creates missing profile/preferences/confirmed-answer/connection files under the external `agent/` directory without replacing user-owned content. These are agent-readable configurations; they are not a completed frontend settings feature.
 
 Workspace settings are included as `settings` in workspace responses and `workspaceSettings` in the snapshot. `GET /api/settings` is read-only; `POST /api/settings` and CLI `settings-save` require an explicitly authorized settings task, current settings expectedVersion and stable requestId. See [Workspace settings](WORKSPACE-SETTINGS.md). Source `config/local-agent.json` describes discovery; it no longer fixes a campaign.
+
+
+## Agent connection guide
+
+Connections now provides a five-step local-agent setup guide. `get_agent_context` exposes the selected private profile/preferences/confirmed answers and real resume registry through the same local adapter. `get_agent_workflow` reads only allowlisted public template sections. An optional challenge records a metadata-only readback receipt; `report_agent_capabilities` records explicitly self-reported browser/upload/mailbox inventory. See [AGENT-CONNECTION-GUIDE.md](AGENT-CONNECTION-GUIDE.md) for contracts, limitations and verification tests. No connection step authorizes external tasks.
