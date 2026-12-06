@@ -22,7 +22,7 @@ async function availablePort() {
 
 test('live HTTP serves program assets and external materials, and CLI/MCP share exactly one external workspace', {timeout: 20000}, async t => {
   let port;
-  try {port = await availablePort();} catch (e) {if (['EPERM', 'EACCES'].includes(e.code)) {t.skip('This environment cannot bind a loopback listener.'); return;} throw e;}
+  try {port = await availablePort();} catch (e) {if (['EPERM', 'EACCES'].includes(e.code) && process.env.CAREER_HUB_REQUIRE_LOOPBACK !== '1') {t.skip('This environment cannot bind a loopback listener.'); return;} throw e;}
   const base = physicalPath(await mkdtemp(path.join(os.tmpdir(), 'career-http-'))), dataRoot = path.join(base, 'user-data'), unrelatedCwd = path.join(base, 'unrelated-cwd');
   await mkdir(unrelatedCwd);
   const env = {...process.env, CAREER_HUB_DATA_DIR: dataRoot, PORT: String(port)}; delete env.CAREER_DESK_ROOT;

@@ -33,3 +33,16 @@ test('source audit detects non-example email and secret-like content without ech
   assert.ok(report.violations.some(v => v.rule === 'secret-like-api-key'));
   assert.ok(report.violations.every(v => !Object.hasOwn(v, 'value')));
 });
+test('license attribution is preserved while additional contact details in notices are rejected', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'career-public-notices-'));
+  const upstream = await readFile(new URL('../node_modules/loose-envify/LICENSE', import.meta.url), 'utf8');
+  const file = path.join(root, 'THIRD_PARTY_NOTICES.md');
+  await writeFile(file, upstream);
+  assert.deepEqual((await auditPublicTree(root)).violations, []);
+  await writeFile(file, upstream + ['candidate', '@', 'mail', '.', 'invalid'].join(''));
+  assert.ok((await auditPublicTree(root)).violations.some(v => v.rule === 'non-example-email'));
+  await writeFile(file, upstream.replace('Copyright (c)', 'Changed copyright (c)'));
+  assert.ok((await auditPublicTree(root)).violations.some(v => v.rule === 'non-example-email'));
+  await writeFile(path.join(root, 'copied.md'), upstream);
+  assert.ok((await auditPublicTree(root)).violations.some(v => v.file === 'copied.md' && v.rule === 'non-example-email'));
+});

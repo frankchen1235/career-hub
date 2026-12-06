@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Node 24 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    env:
+      CI: 'true'
+      CAREER_HUB_REQUIRE_LOOPBACK: '1'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build and run Node tests (including loopback HTTP)
+        run: npm test
+      - name: Run spreadsheet preservation tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: Check public source and generated previews
+        run: npm run audit:public
+      - name: Verify first-run CLI in an isolated user data directory
+        env:
+          CAREER_HUB_DATA_DIR: ${{ runner.temp }}/career-hub-first-run
+        run: |
+          npm run init
+          npm run agent:setup
+          npm run agent:setup -- --dry-run

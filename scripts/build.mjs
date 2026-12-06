@@ -1,5 +1,5 @@
 import {build} from 'esbuild';
-import {readFile, mkdir, writeFile} from 'node:fs/promises';
+import {readFile, mkdir, writeFile, copyFile} from 'node:fs/promises';
 import {pathToFileURL, fileURLToPath} from 'node:url';
 import path from 'node:path';
 import React from 'react';
@@ -9,6 +9,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(root);
 await mkdir('dist/local', {recursive: true});
 await mkdir('outputs', {recursive: true});
+// Keep the distribution's project and dependency terms beside generated files.
+for (const dir of ['dist/local', 'outputs']) {
+  for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) await copyFile(name, path.join(dir, name));
+}
 const css = await readFile('src/styles.css', 'utf8');
 const safeScript = s => s.replace(/<\/script/gi, '<\\/script').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 const frame = (body, scripts, title, demo = false) => '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title><meta name="description" content="Career Hub: a local job-search workspace with AI agent integration."><style>' + css + '</style></head><body>' + (demo ? '<aside style="padding:12px;background:#fff2cc;color:#513f00;text-align:center;font-family:system-ui">Synthetic demo — every application and recruiting event on this page is fictional.</aside>' : '') + '<div id="root">' + body + '</div><noscript>Enable JavaScript to use the interactive workspace.</noscript>' + scripts + '</body></html>';

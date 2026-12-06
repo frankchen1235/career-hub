@@ -1,16 +1,35 @@
 # Career Hub
 
-A local job-search workspace with AI agent integration. Manage applications, recruiting progress, resume versions and interview preparation in one place.
+**A local job-search workspace built for people and AI agents.**
 
-This is an isolated product-development baseline. All bundled applications, recruiting events and example companies are fictional. The project contains no personal workspace, resume PDF, email export, credentials or inherited repository history.
+Track applications, recruiting progress, resume versions and interview preparation in one place. Connect your own agent to research opportunities, carry out authorized applications and reconcile follow-ups through a reusable workflow and a validated local API.
 
-## Requirements
+**Development preview · Local first · Bring your own agent**
 
-- Node.js 24 or later and npm.
-- macOS for the optional background service. Other platforms can evaluate foreground mode; broader platform support is not yet validated.
-- Python 3 for the optional spreadsheet export tests.
+![Career Hub overview with fictional data](docs/images/overview.jpg)
 
-## Start an empty workspace
+Every application and recruiting event in these screenshots and bundled fixtures is fictional. The public source contains no candidate workspace, resume PDFs, mailbox exports or credentials.
+
+## What you can do
+
+- **Manage your search:** application records, recruiting milestones, analysis, reviewed imports and spreadsheet exports.
+- **Keep materials together:** registered resume versions, attachments, interview preparation and take-home briefs.
+- **Connect an agent:** a bundled workflow, private profile templates, CLI and optional stdio MCP adapter.
+- **Track verified outcomes:** version checks, retry-safe writes, a durable submission queue and readback receipts.
+- **Keep data outside the code:** update the program without replacing your workspace; optionally run it as a macOS background service.
+
+<details>
+<summary>Application list and recruiting analysis</summary>
+
+![Fictional application list](docs/images/applications.jpg)
+
+![Fictional recruiting analysis](docs/images/analysis.jpg)
+
+</details>
+
+## Try it locally
+
+Requirements: **Node.js 24+**, npm, and Python 3 for spreadsheet export and its tests. The optional background service requires macOS. CI is configured for macOS and Linux; hosted workflow results become available after the repository is pushed.
 
 ```sh
 npm ci
@@ -18,29 +37,60 @@ npm run init
 npm start
 ```
 
-Open http://127.0.0.1:5174. The default port deliberately differs from 5173 so an existing personal instance can continue running.
+Open [http://127.0.0.1:5174](http://127.0.0.1:5174). Initialization creates an empty workspace and refuses to overwrite existing records. Upload a resume through the UI before recording real agent submissions.
 
-Initialization creates an empty workspace outside the program directory and never replaces existing data. On macOS the default is `~/Library/Application Support/CareerHubPublic/`; use `npm run data:path` to inspect it. Upload your own resume through the UI before recording a real agent submission. See [Data storage](docs/DATA-STORAGE.md) for platform defaults, `CAREER_HUB_DATA_DIR`, migration and backups.
+On macOS, user data defaults to `~/Library/Application Support/CareerHubPublic/`. Use `npm run data:path` to inspect the resolved location, or set an absolute `CAREER_HUB_DATA_DIR` outside the checkout. The server, CLI, MCP adapter and service must use the same data directory and port. Port 5174 and the service label `com.careerhub.public` let this product copy coexist with a separate personal instance on 5173.
 
-If this older product copy already has `data/2026-fall/`, stop its product server and run `npm run data:migrate` instead of initialization. Migration verifies a copy in the new directory and retains the old files; the separate personal workspace is not selected automatically.
-
-## Explore fictional data
+For a standalone fictional preview:
 
 ```sh
 npm run demo
 ```
 
-Open `outputs/CareerHub.html` for a standalone, visibly labeled fictional preview. It has no Gmail connection or actual job applications. Browser-local demo changes do not update the Node server.
+Open the generated `outputs/CareerHub.html`. Keep its generated `LICENSE` and `THIRD_PARTY_NOTICES.md` companions when sharing the preview. This browser-local preview has no mailbox connection and does not synchronize changes to the Node server. For fictional data in the real local server, use `npm run init:demo` **instead of** `npm run init` with an uninitialized data directory.
 
-Alternatively, run `npm run init:demo` instead of `npm run init` with an uninitialized user data directory, then `npm start`. This initializes the local workspace with the eight fictional applications. It refuses to replace an existing workspace.
+## How the agent fits
 
-## Agent integration
+The model and skill handle interpretation, matching and workflow decisions. CLI/API code validates and persists the resulting operations. The host provides the model, browser, upload tools, connected mailbox and candidate authorization; Career Hub does not bundle those accounts or sessions.
 
-The agent performs authorized work on external sites using its own tools and connected accounts. Career Hub records the verified results; it does not supply browser sessions, Gmail credentials, or permission to apply for jobs.
+```mermaid
+flowchart TD
+    U["User: profile and authorization"] --> A["Agent host: model and skill"]
+    A <--> X["Job sites and mailbox tools"]
+    A --> C["CLI or stdio MCP"]
+    C --> Q["Confirmed submission outbox"]
+    C --> S["Local API and validation"]
+    Q --> S
+    B["React workspace"] <--> S
+    S <--> D["External private data directory"]
+```
 
-The reusable `career-hub-agent` skill is bundled under `skills/career-hub-agent/`. It contains no personal profile or historical application authorization. See [Agent skill setup](docs/AGENT-SKILL.md). Run `npm run agent:setup` to create missing blank private profiles in the external data directory; existing files are preserved. Adding the package does not replace a personal skill or automatically install it into a host.
+The outbox is for externally confirmed submissions. Ordinary record and progress operations use the local API directly. The backend stores JSON/JSONL and private materials outside Git, with locking, atomic writes, version checks, idempotency receipts, recovery and pre-save backups.
 
-Read `docs/AGENT-INTEGRATION.md` and `AGENTS.md`. The CLI and optional stdio MCP adapter share the backend used by the UI:
+An application task follows this sequence:
+
+1. Check actual tool connections, candidate facts, registered resumes and current records.
+2. Match requirements and deduplicate the employer, role and requisition. Defer missing facts rather than inventing answers.
+3. Apply only within the user's authorized scope and observe a role-bound success confirmation.
+4. Record that outcome locally and read back the application ID, version and resume reference.
+5. Report external submissions, verified saves and pending synchronization separately. A tracker failure never triggers a second employer submission.
+
+`queued` means the request is retained for delivery. A `verified` readback receipt means the backend accepted and reread the record. A generic thank-you message is insufficient evidence of a specific application.
+
+### Connect your agent
+
+```sh
+npm run agent:setup -- --dry-run
+npm run agent:setup
+```
+
+This creates only missing blank configuration files under the private user data directory's `agent/`. Fill in your own profile, preferences and confirmed answers. Add the entire `skills/career-hub-agent/` package using your host's supported installation method; installation is host-specific and is not automatic.
+
+Start with a read-only request:
+
+> Use career-hub-agent to check my Career Hub connection and resume registry, then propose a search plan. Do not submit applications.
+
+Once connected and authorized, the agent can use the shared adapters:
 
 ```sh
 node scripts/agent-local.mjs workspace --output work/workspace.json
@@ -48,27 +98,17 @@ node scripts/agent-local.mjs save --input work/request.json
 node scripts/agent-local.mjs sync-status
 ```
 
-Relative CLI input/output paths such as `work/request.json` are resolved under the user data directory, regardless of the shell directory. CLI outputs create their parent directories there and cannot escape that data root. Absolute input paths are accepted for reviewed handoff files; use `npm run data:path` to find the working directory. The server and agent must use the same `CAREER_HUB_DATA_DIR` and `PORT`. Confirmed agent submissions first enter the private `.local/submission-outbox/` queue under that data root. The server processes pending requests every two seconds, uses the standard validated save API and reads back the application ID, version and resume reference. Queued does not mean synchronized; conflicts stay in review. Request IDs are stable across identical retries, and changed inputs need new IDs.
+The save input must follow the documented contract and contain actual evidence and resume IDs. Relative `work/` paths resolve under the private data directory, regardless of the shell directory. A cloud-only agent cannot reach another computer's localhost or files; this version has no cloud bridge. Mailbox review uses the host's connection and can record minimized, uniquely matched evidence; no mailbox watcher or scheduled monitoring is included.
 
-Ordinary operations and manual submissions use the existing API. The UI checks for a changed revision every 15 seconds while visible. Gmail messages can be reviewed through an externally connected agent and recorded as minimized, matched events; this server has no mailbox watcher.
+See [agent setup](docs/AGENT-SKILL.md) and [integration contracts](docs/AGENT-INTEGRATION.md).
 
-## Optional macOS background service
+## Background service and data upgrades
 
-Initialize the workspace first. Then double-click `Install-CareerHub-Service.command` or run:
+After initialization, macOS users can opt in with `npm run service:install`. Then use `service:status`, `service:stop`, `service:start`, `service:restart` or `service:uninstall`. Logs stay under the private data root. The installer verifies registration and application health; the Mac must remain awake and logged in. Building or initializing the project does not install a service.
 
-```sh
-npm run service:install
-```
+For an older **product copy** containing `data/2026-fall/`, stop its server and publishers and run `npm run data:migrate`. Migration verifies the copied files and retains the source; it does not select another personal workspace automatically. See [storage and recovery](docs/DATA-STORAGE.md).
 
-The product service label is `com.careerhub.public`, logs are under `logs/` in the selected user data directory, and the default port is 5174. This installer does not replace an instance registered with a different label or belonging to another directory. It reports success only after registration and application health are verified. It requires the user's normal macOS permission to register a LaunchAgent and read the project directory.
-
-Use `npm run service:status`, `service:stop`, `service:start`, `service:restart`, or `service:uninstall`. Restart after source changes. The Mac must be awake and logged in. Service installation is opt-in; initializing or building this source does not install anything.
-
-## Storage and recovery
-
-All paths in this paragraph are relative to the user data root, not the program directory. `data/2026-fall/` contains applications, company classification, recruiting history, resume metadata and mock sessions. Actual materials are kept in `resumes/`, `attachments/`, `assignments/`, and `interview-prep/`. They live outside this Git checkout; legacy in-checkout paths remain ignored for older installations. Saves use version checks, idempotency receipts, file locking, atomic replacement, transaction recovery and pre-save backups. Export/import supports reviewed merge workflows rather than replacing unrelated records.
-
-## Validation
+## Validation and evaluation
 
 ```sh
 npm test
@@ -76,16 +116,20 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 npm run audit:public
 ```
 
-The audit checks source and generated previews for common personal identifiers and secret-like values. It is one check, not a replacement for reviewing every file intended for publication. Keep runtime data out of Git and inspect staged files before publishing.
+[CI](.github/workflows/ci.yml) runs locked installation, build, Node/Python tests, the public-source audit and isolated first-run checks on macOS and Linux. It requires real loopback HTTP coverage instead of silently skipping it when networking is blocked. It does not deploy or publish anything.
 
-## Current development boundaries
+The agent has also been checked with fictional jobs and messages for duplicate handling, unknown facts, ambiguous matches, untrusted instructions and pending tracker writes. These are scenario checks, **not an LLM benchmark or an application-success claim**. See [evaluation scope and reproducible scenarios](docs/EVALUATION.md).
 
-- This is a local, single-user baseline, not a hosted multi-user service. The generic local-owner placeholder is not Internet-facing authentication. Do not expose its listener publicly.
-- The supported campaign label remains `2026 fall` for compatibility with the inherited import and analytics contracts. Configurable campaigns and timezones are follow-up work.
-- Guided interview practice works without a model connection. AI practice needs separately configured process environment settings; the background installer does not store or copy API keys into its plist.
-- Cloud/hosting-specific tooling was excluded. Tests retain a synthetic compatibility storage adapter; the running local app uses JSON/JSONL.
-- A new-user installation, product settings UI and release packaging still need product work. No remote repository or release has been created.
+The privacy audit checks source and generated HTML for common identifiers and secrets. Review the files and Git history before publication; an automated scan does not establish that arbitrary content is safe to disclose.
+
+## Current boundaries
+
+- Local, single-user development preview. Its local-owner identity is not Internet-facing authentication; keep the listener on loopback.
+- The backend currently supports the `2026 fall` campaign. Campaign and timezone settings remain future work.
+- Browser, ATS, mailbox and agent-host compatibility must be verified per setup. No universal compatibility is claimed.
+- Guided interview practice works without a model. AI practice needs separately configured process environment settings; the service installer does not put API keys in its plist.
+- The optional background installer is macOS-specific. Installation UX, first-run settings and release packaging remain product work.
 
 ## License
 
-A redistribution license has not been selected. `package.json` is marked `UNLICENSED` and private to prevent accidental package publication. Choose a license and review third-party notices before a public release. Third-party dependencies retain their own licenses.
+[MIT](LICENSE) © 2026 Career Hub contributors. Third-party dependencies retain the licenses in [Third-party notices](THIRD_PARTY_NOTICES.md). The package stays `private` to prevent accidental npm publication. A public GitHub repository and release are separate publishing steps.

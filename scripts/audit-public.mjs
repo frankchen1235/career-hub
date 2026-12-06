@@ -2,6 +2,7 @@ import {readdir, readFile, lstat} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 
 const ignored = new Set(['.git', 'node_modules', '.local', 'data', 'resumes', 'attachments', 'assignments', 'interview-prep', 'exports', 'backups', 'logs', 'work', 'agent', '.cache', '__pycache__']);
 const textExtensions = new Set(['.md', '.json', '.mjs', '.js', '.jsx', '.ts', '.tsx', '.css', '.py', '.sql', '.command', '.html', '.yml', '.yaml']);
@@ -21,12 +22,17 @@ export async function auditPublicTree(root) {
       const stat = await lstat(file);
       if (stat.isSymbolicLink()) {result.violations.push({file: rel, rule: 'unexpected-symlink'}); continue;}
       if (item.isDirectory()) {await walk(file); continue;}
-      if (!textExtensions.has(path.extname(item.name)) && !['.gitignore'].includes(item.name)) continue;
+      if (!textExtensions.has(path.extname(item.name)) && !['.gitignore', 'LICENSE'].includes(item.name)) continue;
       const text = await readFile(file, 'utf8');
       result.filesChecked++;
       if (/^(outputs|dist)\//.test(rel)) result.generatedFilesChecked++;
       for (const [rule, regex] of patterns) if (regex.test(text)) result.violations.push({file: rel, rule});
-      const emailText = text.replace(/%40/gi, '@').replace(/%2e/gi, '.');
+      // Preserve the exact upstream license attribution, without exempting the
+      // rest of the notices document or permitting candidate contact details.
+      const emailSource = ['THIRD_PARTY_NOTICES.md', 'outputs/THIRD_PARTY_NOTICES.md', 'dist/local/THIRD_PARTY_NOTICES.md'].includes(rel)
+        ? text.split('\n').filter(line => createHash('sha256').update(line).digest('hex') !== 'e5284b0f51898ba224929ce2cc66e6575809e5e39e669afeb483cad02a682b10').join('\n')
+        : text;
+      const emailText = emailSource.replace(/%40/gi, '@').replace(/%2e/gi, '.');
       const emails = emailText.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [];
       if (emails.some(email => !/@(?:[A-Za-z0-9.-]+\.)?example\.(?:test|com|org|net|invalid)$/i.test(email))) result.violations.push({file: rel, rule: 'non-example-email'});
     }
