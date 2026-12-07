@@ -35,6 +35,8 @@ Codex configuration and skill discovery instructions were checked against the [o
 
 The stdio adapter keeps standard output reserved for JSON-RPC, retains existing notification/lifecycle handling, and continues to use the existing validated submission outbox for confirmed authorized submissions. No mock application is created to test a connection.
 
+The MCP endpoint uses the `2025-03-26` initialize handshake and supports `ping`. It returns a JSON-RPC method-not-found error for `server/discover`, allowing probing clients to fall back to that handshake. It does not advertise the newer stateless lifecycle. After updating handshake code, restart the Career Hub backend as well as the host's MCP connection; restarting only the host leaves the old backend response in memory.
+
 ## What the receipt establishes
 
 A receipt establishes that a request carrying the current guide code passed through a local adapter, checked the serving program/data directory, and read this workspace at the recorded time. It is **not authentication of a model provider, independent attestation of a named host, proof of skill installation, persistent agent presence or authority to submit applications**. The code is a correlation challenge, not a credential or additional access-control boundary for this single-user loopback app.

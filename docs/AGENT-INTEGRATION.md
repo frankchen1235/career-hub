@@ -23,3 +23,21 @@ Workspace settings are included as `settings` in workspace responses and `worksp
 ## Agent connection guide
 
 Connections now provides a five-step local-agent setup guide. `get_agent_context` exposes the selected private profile/preferences/confirmed answers and real resume registry through the same local adapter. `get_agent_workflow` reads only allowlisted public template sections. An optional challenge records a metadata-only readback receipt; `report_agent_capabilities` records explicitly self-reported browser/upload/mailbox inventory. See [AGENT-CONNECTION-GUIDE.md](AGENT-CONNECTION-GUIDE.md) for contracts, limitations and verification tests. No connection step authorizes external tasks.
+
+
+## Job categories and resume directions
+
+Use the shared job codes `AI`, `MLE`, `DS`, `DE`, `DA`, `SDE`, and `UNKNOWN`. Data science, data engineering, and data / business analytics are distinct categories across saves, imports, analytics, search preferences, MCP descriptors and the confirmed-submission outbox. An existing explicit classification is preserved until the user edits it; old broad `DS` records are not silently relabeled.
+
+Each resume has a `directions` array of user-selected organizational labels. Uploads require at least one explicit direction and do not inspect PDF contents to assign labels. Several directions may refer to one immutable PDF. For legacy API callers, a provided single `category` is accepted as one explicit direction. The retained resume `category` and `version` fields are compatibility/version identifiers, not the current set of matching directions.
+
+`POST /api/resumes/directions` (CLI: `resume-directions`) takes `requestId`, `resumeId`, `expectedVersion` (the current `metadataVersion`, or zero for a legacy record), and `directions`. Updates use normal conflicts, receipts, backups and history. PDF bytes, IDs, hashes, paths, PDF versions and application references do not change. Re-uploading identical bytes returns the existing resume without changing its labels; use the explicit edit operation instead.
+
+`get_agent_context` and `get_application_workspace` expose matching guidance. Inspect actual resume content, confirmed experience and the JD before choosing the exact resumeId. Agreement or disagreement between a resume direction and a job category cannot establish or exclude fit. Missing facts remain unknown.
+
+
+## Resume removal and recovery
+
+`POST /api/resumes/status` (CLI: `resume-status`) accepts a stable `requestId`, `resumeId`, current `expectedVersion` (`metadataVersion`, zero for legacy records), and `action`: `delete`, `archive`, or `restore`. Delete/archive require `confirmed: true`. The backend rejects deletion when any application references the PDF; archive preserves those records. Removal is reversible metadata, not secure erasure: the PDF bytes, registry identity, versions, backups and original application references remain available. The UI provides Restore under Archived & recently deleted.
+
+Only active resumes appear in new application choices, onboarding and `get_agent_context.resumes`. The full workspace registry retains all states for historical lookup; `get_agent_context.retiredResumes` reports retired versions separately. Existing applications keep their selected retired PDF. A confirmed submission already queued before removal can still synchronize with its actual resumeId. Re-uploading the same bytes does not silently restore a removed version; use Restore explicitly.

@@ -1,7 +1,8 @@
 // Progress evidence is independent of who submitted an application.
 import industries from '../examples/company-industries.json' with {type:'json'};
+import {JOB_CATEGORIES, categoryLabel, applicationCategory} from '../shared/job-categories.mjs';
 export const progressLabels={needs_manual:'Needs manual submission',take_home:'Take-home assignment',take_home_submitted:'Take-home submitted',no_followup:'No confirmed follow-up',oa_invited:'OA invited · completion unknown',oa_pending:'OA to do',oa_completed:'OA completed · awaiting next step',phone_screen:'Phone screening · OA not confirmed',phone_after_oa:'Phone screening · OA completed',interview:'Formal interview',recorded:'Recorded / automated screening',review:'Follow-up needs review',offer:'Offer',closed:'Closed',not_submitted:'Not submitted'};
-export const roleCategories=['AI / LLM / Forward deployed','Machine learning','Data science','Data engineering','Data / Business analytics','Software engineering','Other / unclassified'];
+export const roleCategories=JOB_CATEGORIES.map(categoryLabel);
 export const industryCategories=['Software / AI','Financial services','Consulting / IT services','Staffing / Recruitment','Telecommunications','Healthcare / Life sciences','Retail / E-commerce','Media / Entertainment','Manufacturing / Hardware','Energy / Utilities','Transportation / Logistics','Education','Government / Nonprofit','Real estate','Other','Unknown'];
 export const milestoneKeys=['oaInvited','oaCompleted','phoneScreen','interview'];
 export function statusEvidence(raw=''){
@@ -23,17 +24,7 @@ export function statusEvidence(raw=''){
  else if(['interview_requested','action_required','action_required_preparation','screening_completed_pending_review','awaiting_assessment_invitation'].includes(s))current='review';
  return {...flags,current};
 }
-export function roleCategory(a){
- // Prefer the job title. Resume direction is not a reliable occupation label.
- const s=(a.role||a.label||'').toLowerCase();
- if(/data\s*engineer|analytics engineer|\betl\b|data pipeline/.test(s))return roleCategories[3];
- if(/machine learning|\bmle\b|\bml engineer|deep learning|computer vision/.test(s))return roleCategories[1];
- if(/data scien|data scienetist|\bds\b|scientist.*(?:data|recommendation)|statistical/.test(s))return roleCategories[2];
- if(/forward.?deployed|\bfde\b|\bai\b|artificial intelligence|\bllm\b|generative|prompt engineer|automation/.test(s))return roleCategories[0];
- if(/analyst|analytics|business intelligence|\bbi\b/.test(s))return roleCategories[4];
- if(/software|\bswe\b|full.?stack|front.?end|back.?end|developer|web engineer/.test(s))return roleCategories[5];
- return roleCategories[6];
-}
+export function roleCategory(a){return categoryLabel(applicationCategory(a));}
 export function industryFor(a){
  const s=(a.company||a.label||'').toLowerCase().trim();
  const match=industries.find(x=>x.aliases.some(alias=>s===alias||s.startsWith(alias+' ')||s.startsWith(alias+'-')||s.startsWith(alias+' —')));

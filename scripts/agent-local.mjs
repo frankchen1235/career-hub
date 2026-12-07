@@ -5,7 +5,7 @@ import {isAgentSubmission, enqueueSubmission, submissionStatus} from '../local/s
 
 const [command, ...args] = process.argv.slice(2);
 const get = k => {const i = args.indexOf(k); return i < 0 ? null : args[i + 1];};
-const routes = {save: '/api/applications/save', progress: '/api/progress', assignment: '/api/assignments/create', 'assignment-update': '/api/assignments/update', prepare: '/api/preparation/create', 'import-preview': '/api/import/preview', 'import-commit': '/api/import/commit', classification: '/api/classification', context: '/api/context', event: '/api/event', resume: '/api/resumes/add', export: '/api/export', 'settings-save': '/api/settings'};
+const routes = {save: '/api/applications/save', progress: '/api/progress', assignment: '/api/assignments/create', 'assignment-update': '/api/assignments/update', prepare: '/api/preparation/create', 'import-preview': '/api/import/preview', 'import-commit': '/api/import/commit', classification: '/api/classification', context: '/api/context', event: '/api/event', resume: '/api/resumes/add', 'resume-directions': '/api/resumes/directions', 'resume-status': '/api/resumes/status', export: '/api/export', 'settings-save': '/api/settings'};
 
 try {
   const paths = resolveRuntimePaths();

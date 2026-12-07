@@ -52,6 +52,12 @@ npm run demo
 
 Open the generated `outputs/CareerHub.html`. Keep its generated `LICENSE` and `THIRD_PARTY_NOTICES.md` companions when sharing the preview. This browser-local preview has no mailbox connection and does not synchronize changes to the Node server. For fictional data in the real local server, use `npm run init:demo` **instead of** `npm run init` with an uninitialized data directory.
 
+## Resume directions and job categories
+
+Choose one or more resume directions before uploading a PDF. These are your organizational labels; Career Hub does not automatically assess the PDF. You can edit directions from Resumes without changing the PDF version or any past application reference. Older labels remain visible for you to review. Delete unused versions to Recently deleted, or archive versions referenced by applications. Both can be restored; stored PDFs and historical references are retained.
+
+Job categories are separate: AI, machine learning, data science, data engineering, data / business analytics, software engineering, and other / unclassified. One resume may suit several categories. Your agent must compare the actual resume and job requirements rather than deciding fit from labels alone.
+
 ## Workspace settings
 
 Open **Settings** in the local app to name your workspace, choose a timezone and region, add campaigns and select a default. Calendar dates remain unchanged; timestamp displays follow the selected timezone. Existing applications are never relabeled by a default change. See [settings and verification](docs/WORKSPACE-SETTINGS.md).

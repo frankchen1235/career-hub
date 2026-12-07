@@ -1,3 +1,4 @@
+import {JOB_CATEGORIES} from '../shared/job-categories.mjs';
 import {campaignLabel, LEGACY_CAMPAIGN} from '../shared/workspace-settings.mjs';
 import {mkdir, readFile, open, rename, link, unlink, readdir, lstat} from 'node:fs/promises';
 import path from 'node:path';
@@ -16,7 +17,7 @@ function validate(p) {
   if (p?.campaign !== undefined) campaignLabel(p.campaign);
   if (!isAgentSubmission(p) || !/^[\w:-]{8,150}$/.test(p.requestId || '') ||
       !Number.isInteger(p.expectedVersion) || p.expectedVersion < 0 ||
-      !['DS', 'MLE', 'SDE', 'AI'].includes(p.category) ||
+      !JOB_CATEGORIES.includes(p.category) ||
       !['company', 'role', 'resumeId', 'url', 'appliedAt'].every(k => typeof p[k] === 'string' && p[k].trim()) ||
       !/^https?:\/\//.test(p.url) || !/^\d{4}-\d{2}-\d{2}$/.test(p.appliedAt)) {
     throw error('A confirmed agent submission needs a stable requestId, current expectedVersion, real company/role/URL/date, category and exact resumeId.');

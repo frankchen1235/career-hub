@@ -106,8 +106,10 @@ export async function handleApi(req,env){
   if(path==='/api/session/end'&&req.method==='POST'){const p=await body(req),db=requireDb(env);const s=await getDoc(db,owner,'session',p.id);if(!s)fail('Session not found.',404);if(s.finishedAt)return json(s);s.finishedAt=new Date().toISOString();s.current=null;return json(await putDoc(db,owner,'session',s.id,s,p.expectedVersion));}
   if(path==='/mcp'&&req.method==='POST'){
    const p=await body(req);let result;
-   if(p.method==='server/discover')result={supportedVersions:['2026-07-28'],capabilities:{tools:{}}};
-   else if(p.method==='initialize')result={protocolVersion:'2025-03-26',capabilities:{tools:{}},serverInfo:{name:'career-desk',version:'1.0.0'}};
+   // This server implements the legacy initialize lifecycle. Leave server/discover
+   // unsupported so probing hosts fall back, rather than claiming modern MCP.
+   if(p.method==='initialize')result={protocolVersion:'2025-03-26',capabilities:{tools:{}},serverInfo:{name:'career-desk',version:'1.0.0'}};
+   else if(p.method==='ping')result={};
    else if(p.method?.startsWith('notifications/'))return new Response(null,{status:202});
    else if(p.method==='tools/list')result={tools};
    else if(p.method==='tools/call'){

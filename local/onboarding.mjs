@@ -1,3 +1,4 @@
+import {isActiveResume} from '../shared/job-categories.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import {access, readdir, stat} from 'node:fs/promises';
@@ -29,7 +30,7 @@ export async function openWorkspace({paths = resolveRuntimePaths(), env = proces
     if (!store) {
       try {await access(path.join(selected.appRoot, 'data/2026-fall/applications.json')); legacyData = true;} catch (e) {if (e.code !== 'ENOENT') throw e;}
     }
-    return {initialized: !!store, required: !store || !current.applications.onboarding?.completedAt && (!current.applications.applications.length || !!current.applications.onboarding?.startedAt), dataDirectory: selected.dataRoot, defaultDirectory: physicalPath(defaultDataRoot()), directoryLocked: !!store || !!env.CAREER_HUB_DATA_DIR, legacyData, settings: store ? await store.getWorkspaceSettings() : null, candidate, resumes: current?.resumes.resumes || []};
+    return {initialized: !!store, required: !store || !current.applications.onboarding?.completedAt && (!current.applications.applications.length || !!current.applications.onboarding?.startedAt), dataDirectory: selected.dataRoot, defaultDirectory: physicalPath(defaultDataRoot()), directoryLocked: !!store || !!env.CAREER_HUB_DATA_DIR, legacyData, settings: store ? await store.getWorkspaceSettings() : null, candidate, resumes: current?.resumes.resumes.filter(isActiveResume) || []};
   }
   async function start(value) {
     if (starting) throw problem('Workspace setup is already in progress. Retry in a moment.', 409);

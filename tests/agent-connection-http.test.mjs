@@ -39,13 +39,17 @@ test('the real local MCP and CLI verify a challenge through HTTP without creatin
     assert.equal(r.status, 0, r.stderr); return r.stdout.trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
   }
   const responses = mcp([
+    {jsonrpc: '2.0', id: 0, method: 'server/discover', params: {_meta: {'io.modelcontextprotocol/protocolVersion': '2026-07-28'}}},
     {jsonrpc: '2.0', id: 1, method: 'initialize', params: {protocolVersion: '2025-03-26', capabilities: {}, clientInfo: {name: 'demo-test-host', version: '1'}}},
     {jsonrpc: '2.0', method: 'notifications/initialized'},
     {jsonrpc: '2.0', id: 2, method: 'tools/list'},
     {jsonrpc: '2.0', id: 3, method: 'tools/call', params: {name: 'get_agent_workflow', arguments: {section: 'overview'}}},
     {jsonrpc: '2.0', id: 4, method: 'tools/call', params: {name: 'get_agent_context', arguments: {verificationCode: check.verificationCode}}}
   ]);
-  assert.equal(responses.length, 4);
+  assert.equal(responses.length, 5);
+  assert.equal(responses.find(p => p.id === 0).error.code, -32601);
+  assert.equal(responses.find(p => p.id === 1).result.protocolVersion, '2025-03-26');
+  assert.equal(typeof responses.find(p => p.id === 1).result.serverInfo.name, 'string');
   assert.ok(responses.find(p => p.id === 2).result.tools.some(t => t.name === 'get_agent_context'));
   assert.ok(JSON.parse(responses.find(p => p.id === 3).result.content[0].text).text.includes('career-hub-agent'));
   const context = JSON.parse(responses.find(p => p.id === 4).result.content[0].text);

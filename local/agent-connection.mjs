@@ -1,4 +1,5 @@
 import path from 'node:path';
+import {JOB_CATEGORY_LABELS, resumeDirections, isActiveResume, RESUME_MATCHING_GUIDANCE} from '../shared/job-categories.mjs';
 import {readFile, access} from 'node:fs/promises';
 import {randomBytes, randomUUID, timingSafeEqual} from 'node:crypto';
 import {APP_ROOT, physicalPath} from './runtime-paths.mjs';
@@ -37,7 +38,7 @@ export async function agentConnectionStatus(store, options = {}) {
       {id: 'service', label: 'Career Hub service', state: 'ready', detail: 'This local service answered the setup request.'},
       {id: 'workspace', label: 'Your data folder', state: 'ready', detail: store.root},
       {id: 'profile', label: 'Personal profile', state: profile.fullName && profile.email ? 'ready' : 'optional', detail: profile.fullName && profile.email ? 'Name and email are saved. Other facts may still be unspecified.' : 'Add your details in Settings when you are ready.'},
-      {id: 'resumes', label: 'Resume versions', state: s.resumes.resumes.length ? 'ready' : 'optional', detail: s.resumes.resumes.length ? `${s.resumes.resumes.length} registered PDF version(s).` : 'Add a resume before asking an agent to submit applications.'},
+      {id: 'resumes', label: 'Resume versions', state: s.resumes.resumes.filter(isActiveResume).length ? 'ready' : 'optional', detail: s.resumes.resumes.filter(isActiveResume).length ? `${s.resumes.resumes.filter(isActiveResume).length} registered PDF version(s).` : 'Add a resume before asking an agent to submit applications.'},
       {id: 'preferences', label: 'Search preferences', state: prefs.roleCategories?.length || prefs.jobTitles?.length || prefs.locations?.length ? 'ready' : 'optional', detail: 'Your saved preferences will be provided to the connected agent.'},
       {id: 'adapter', label: 'Local MCP adapter', state: adapterReady && Number(process.versions.node.split('.')[0]) >= 24 ? 'ready' : 'blocked', detail: adapterReady ? 'Uses this app’s Node executable and selected data folder.' : 'The adapter file is missing from this program copy.'},
       {id: 'template', label: 'Public agent template', state: template.digest?'ready':'blocked', detail: template.digest?'The bundled workflow is available. Host installation has not been inferred.':'The public bundle is incomplete or linked. Restore the template and license from the program source before connecting.'}],
@@ -92,7 +93,7 @@ export async function getAgentContext(store, p = {}, options = {}) {
   try {answers = JSON.parse(await readFile(await store.safePath('agent/confirmed-answers.json'), 'utf8'));} catch (e) {if (e.code !== 'ENOENT') throw problem('The confirmed answers file could not be read. It has not been changed.', 409); answers = {schemaVersion: 1, answers: []};}
   const settings = workspaceSettings(s.applications);
   const result = {workspace: {appDirectory: runtime.appRoot, userDataDirectory: store.root, origin: runtime.origin}, settings, profile: candidate.profile, preferences: candidate.preferences, confirmedAnswers: answers, profileVersion: candidate.version,
-    resumes: s.resumes.resumes, applicationCount: s.applications.applications.length,
+    jobCategories: JOB_CATEGORY_LABELS, resumeMatchingGuidance: RESUME_MATCHING_GUIDANCE, resumes: s.resumes.resumes.filter(isActiveResume).map(r => ({...r, directions: resumeDirections(r), directionSource: r.directionSource || 'legacy', metadataVersion: r.metadataVersion ?? 0})), retiredResumes: s.resumes.resumes.filter(r => !isActiveResume(r)), applicationCount: s.applications.applications.length,
     workflow: {name: template.name, digest: template.digest, selected: s.applications.agentConnection?.template || 'public', sections: ['overview', 'applications', 'followups', 'tracking'], tool: 'get_agent_workflow', installationVerified: false},
     authorization: 'Profile and preferences do not authorize applications, messages, assessments, bookings or assignment submissions. Follow the user’s task and your host’s rules. Browser, upload and mailbox capabilities come from your host.'};
   if (p.verificationCode !== undefined) {

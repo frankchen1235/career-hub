@@ -1,5 +1,6 @@
 const fail = message => {throw Object.assign(new Error(message), {status: 400});};
-export const ROLE_CATEGORIES = ['AI', 'DS', 'MLE', 'SDE'];
+import {JOB_CATEGORIES} from './job-categories.mjs';
+export const ROLE_CATEGORIES = JOB_CATEGORIES;
 export const WORK_ARRANGEMENTS = ['Remote', 'Hybrid', 'On-site'];
 export const EXPERIENCE_LEVELS = ['Internship', 'New graduate', 'Entry level', 'Mid level', 'Senior'];
 function text(value, name, max = 300) {

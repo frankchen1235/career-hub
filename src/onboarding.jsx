@@ -1,10 +1,12 @@
+import {JOB_CATEGORY_LABELS, resumeDirectionLabel, isActiveResume} from '../shared/job-categories.mjs';
+import {ResumeDirections} from './resume-directions.jsx';
 import React, {useEffect, useRef, useState} from 'react';
 import {fileBase64} from './local-workspace.jsx';
 import {ROLE_CATEGORIES, WORK_ARRANGEMENTS, EXPERIENCE_LEVELS, profileFields, validateProfile, validatePreferences} from '../shared/candidate-settings.mjs';
 import {validateSettings} from '../shared/workspace-settings.mjs';
 
 const steps = [['Your space', 'Choose where your data lives'], ['About you', 'Add your application details'], ['Your resumes', 'Keep the right versions ready'], ['Your search', 'Make this workspace yours']];
-const roles = {AI: 'AI & applied AI', DS: 'Data science', MLE: 'Machine learning', SDE: 'Software engineering'};
+const roles = JOB_CATEGORY_LABELS;
 const split = text => [...new Set(text.split('\n').map(s => s.trim()).filter(Boolean))];
 const optionalNumber = text => text === '' ? null : Number(text);
 const triValue = value => value === null ? '' : String(value);
@@ -25,7 +27,7 @@ export function Onboarding({initial, request, onComplete, onClose}) {
     const s = initial.settings;
     return {workspaceName: s?.workspaceName || 'My workspace', timeZone: s?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', region: s?.region || '', campaigns: s?.campaigns || ['Job search'], activeCampaign: s?.activeCampaign || 'Job search'};
   });
-  const [category, setCategory] = useState('AI'), [resumes, setResumes] = useState(initial.resumes || []);
+  const [directions, setDirections] = useState([]), [resumes, setResumes] = useState(initial.resumes || []);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [saved, setSaved] = useState('');
   const [folders, setFolders] = useState(null), [browsing, setBrowsing] = useState(false), [newFolder, setNewFolder] = useState('CareerHubData');
   const titleRef = useRef(null), pending = useRef(null), uploadPending = useRef(null), fileRef = useRef(null);
@@ -76,12 +78,13 @@ export function Onboarding({initial, request, onComplete, onClose}) {
   }
   async function upload(file) {
     await run(async () => {
-      const base64 = await fileBase64(file), signature = JSON.stringify({base64, category, name: file.name});
+      if(!directions.length) throw Error('Choose at least one resume direction before uploading.');
+      const base64 = await fileBase64(file), signature = JSON.stringify({base64, directions, name: file.name});
       if (uploadPending.current?.signature !== signature) uploadPending.current = {signature, requestId: crypto.randomUUID()};
-      const result = await request('/api/resumes/add', {requestId: uploadPending.current.requestId, category, name: file.name, base64});
+      const result = await request('/api/resumes/add', {requestId: uploadPending.current.requestId, directions, name: file.name, base64});
       const nextStatus = await request('/api/onboarding'); setStatus(nextStatus); setResumes(nextStatus.resumes);
-      uploadPending.current = null;
-      setSaved(result.duplicate ? 'This PDF is already registered. Your existing version is ready.' : file.name + ' is saved and ready.');
+      uploadPending.current = null; setDirections([]);
+      setSaved(result.duplicate ? isActiveResume(result) ? 'This PDF is already registered. Its existing labels are preserved; edit them from Resumes.' : 'This PDF is archived or recently deleted. Restore it from Resumes after setup.' : file.name + ' is saved and ready.');
       if (fileRef.current) fileRef.current.value = '';
     });
   }
@@ -128,9 +131,9 @@ export function Onboarding({initial, request, onComplete, onClose}) {
           <p className="quiet">You can continue with these fields blank. Your resume can provide more background when you connect an agent.</p>
         </>}
         {step === 2 && <>
-          <label className="field">Resume direction<select value={category} onChange={e => setCategory(e.target.value)}>{ROLE_CATEGORIES.map(c => <option key={c} value={c}>{roles[c]} · {c}</option>)}</select></label>
-          <label className="setup-upload"><span className="setup-upload-symbol" aria-hidden="true">↑</span><strong>Choose a resume PDF</strong><span>PDF up to 6 MB · add as many versions as you need</span><input ref={fileRef} type="file" accept="application/pdf,.pdf" onChange={e => {const file = e.target.files?.[0]; if (file) upload(file);}}/></label>
-          {resumes.length > 0 && <div className="setup-resumes" aria-label="Saved resumes">{resumes.map(resume => <div key={resume.id}><span className="setup-file-symbol" aria-hidden="true">✓</span><div><strong>{resume.name}</strong><small>{roles[resume.category] || resume.category} · version {resume.version}</small></div><a href={'/api/file?path=' + encodeURIComponent(resume.path)}>View PDF ↗</a></div>)}</div>}
+          <ResumeDirections value={directions} onChange={setDirections} disabled={busy}/>
+          <p className="quiet">Select at least one direction to enable PDF upload.</p><label className="setup-upload"><span className="setup-upload-symbol" aria-hidden="true">↑</span><strong>Choose a resume PDF</strong><span>PDF up to 6 MB · add as many versions as you need</span><input ref={fileRef} type="file" disabled={busy || !directions.length} accept="application/pdf,.pdf" onChange={e => {const file = e.target.files?.[0]; if (file) upload(file);}}/></label>
+          {resumes.length > 0 && <div className="setup-resumes" aria-label="Saved resumes">{resumes.map(resume => <div key={resume.id}><span className="setup-file-symbol" aria-hidden="true">✓</span><div><strong>{resume.name}</strong><small>{resumeDirectionLabel(resume)} · version {resume.version}</small></div><a href={'/api/file?path=' + encodeURIComponent(resume.path)}>View PDF ↗</a></div>)}</div>}
           <div className="setup-assurance"><strong>Not ready with a resume?</strong><p>You can continue now and add one from Resumes whenever you’re ready. Every uploaded version is preserved.</p></div>
         </>}
         {step === 3 && <>

@@ -136,6 +136,9 @@ test('fresh HTTP startup completes the four-step guide and retains its profile, 
   let port;
   try {port = await availablePort();} catch (e) {if (['EPERM', 'EACCES'].includes(e.code) && process.env.CAREER_HUB_REQUIRE_LOOPBACK !== '1') {t.skip('This environment cannot bind a loopback listener.'); return;} throw e;}
   const base = physicalPath(await mkdtemp(path.join(os.tmpdir(), 'career-setup-http-'))), dataRoot = path.join(base, 'workspace');
+  const programRoot = path.join(base, 'program');
+  await mkdir(programRoot);
+  for (const name of ['app','local','server','scripts','shared','examples','config','skills','dist','LICENSE']) await cp(path.join(APP_ROOT,name),path.join(programRoot,name),{recursive:true});
   const env = {...process.env, CAREER_HUB_DATA_DIR: dataRoot, PORT: String(port)}; delete env.CAREER_DESK_ROOT;
   const origin = 'http://127.0.0.1:' + port;
   let child;
@@ -144,7 +147,7 @@ test('fresh HTTP startup completes the four-step guide and retains its profile, 
   }
   t.after(async () => {await stop(); await rm(base, {recursive: true, force: true});});
   async function start() {
-    child = spawn(process.execPath, [path.join(APP_ROOT, 'app/local-server.mjs')], {env, stdio: ['ignore', 'pipe', 'pipe']});
+    child = spawn(process.execPath, [path.join(programRoot, 'app/local-server.mjs')], {env, stdio: ['ignore', 'pipe', 'pipe']});
     let log = ''; child.stdout.on('data', b => {log += b;}); child.stderr.on('data', b => {log += b;});
     for (let n = 0; n < 100; n++) {
       if (child.exitCode !== null) assert.fail('Setup server exited: ' + log);
@@ -161,7 +164,7 @@ test('fresh HTTP startup completes the four-step guide and retains its profile, 
   assert.equal((await fetch(origin + '/api/state')).status, 503);
   assert.match(await (await fetch(origin + '/')).text(), /Your space/);
   assert.equal((await call('/api/onboarding/start', {dataDirectory: dataRoot}, {origin: 'https://other.example.test'})).status, 403);
-  assert.equal((await call('/api/onboarding/start', {dataDirectory: APP_ROOT})).status, 400);
+  assert.equal((await call('/api/onboarding/start', {dataDirectory: programRoot})).status, 400);
   await assert.rejects(access(dataRoot), {code: 'ENOENT'});
   const folderList = await (await fetch(origin + '/api/onboarding/directories?path=' + encodeURIComponent(base))).json();
   assert.equal(folderList.directory, base);
@@ -183,7 +186,7 @@ test('fresh HTTP startup completes the four-step guide and retains its profile, 
   assert.equal(completed.status, 200);
   assert.equal((await (await fetch(origin + '/api/onboarding')).json()).required, false);
   assert.deepEqual(Buffer.from(await (await fetch(origin + '/api/file?path=' + encodeURIComponent(resume.path))).arrayBuffer()), pdf);
-  const cli = spawnSync(process.execPath, [path.join(APP_ROOT, 'scripts/agent-local.mjs'), 'workspace'], {env, encoding: 'utf8', timeout: 10000});
+  const cli = spawnSync(process.execPath, [path.join(programRoot, 'scripts/agent-local.mjs'), 'workspace'], {env, encoding: 'utf8', timeout: 10000});
   assert.equal(cli.status, 0, cli.stderr);
   assert.equal(JSON.parse(cli.stdout).resumes[0].id, resume.id);
   await stop();
@@ -192,4 +195,14 @@ test('fresh HTTP startup completes the four-step guide and retains its profile, 
   assert.deepEqual(retained.candidate.preferences.search, preferences);
   assert.equal(retained.resumes[0].id, resume.id);
   assert.equal(retained.settings.workspaceName, 'Demo setup workspace');
+  const removed = await call('/api/resumes/status', {requestId: 'http-resume-delete-001', resumeId: resume.id, expectedVersion: resume.metadataVersion, action: 'delete', confirmed: true});
+  assert.equal(removed.status, 200);
+  const deleted = await removed.json();
+  assert.equal(deleted.resume.status, 'deleted');
+  assert.equal((await (await fetch(origin + '/api/onboarding')).json()).resumes.length, 0);
+  assert.equal((await (await fetch(origin + '/api/agent-context')).json()).resumes.length, 0);
+  assert.deepEqual(Buffer.from(await (await fetch(origin + '/api/file?path=' + encodeURIComponent(resume.path))).arrayBuffer()), pdf);
+  const restored = await call('/api/resumes/status', {requestId: 'http-resume-restore-001', resumeId: resume.id, expectedVersion: deleted.resume.metadataVersion, action: 'restore'});
+  assert.equal(restored.status, 200);
+  assert.equal((await (await fetch(origin + '/api/onboarding')).json()).resumes[0].id, resume.id);
 });
