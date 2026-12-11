@@ -83,5 +83,20 @@
     "capabilitiesTool": "report_agent_capabilities",
     "verification": "Current ten-minute challenge, real local adapter readback, bound program/data/origin/template identity; metadata only, not continuous host presence or external-action authorization.",
     "capabilities": "Agent-reported tool inventory; never independently verified by the guide."
+  },
+  "recruitingSync": {
+    "directory": "USER_DATA_DIR/.local/recruiting-sync",
+    "workflowTool": "get_agent_workflow({section: \"mailbox\"})",
+    "tools": [
+      "get_recruiting_sync_status",
+      "configure_recruiting_sync",
+      "submit_recruiting_scan",
+      "retry_recruiting_scan"
+    ],
+    "campaignRule": "Pin a registered campaign. Coverage and explicitly chosen immutable baselines are separate per campaign.",
+    "overlapHours": 48,
+    "maxWindowDays": 7,
+    "successRule": "Only state=verified, confirmedSaved=true and result.checkedThrough prove local coverage. Agent-reported Gmail completeness is not independently audited.",
+    "schedule": "No schedule installed or verified. External authorized agents scan; the service retries retained writebacks."
   }
 }

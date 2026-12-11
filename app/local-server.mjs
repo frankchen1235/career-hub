@@ -1,3 +1,4 @@
+import {createRecruitingConsumer,commitRecruitingScan} from '../local/recruiting-sync.mjs';
 import http from 'node:http';
 import path from 'node:path';
 import {readFile} from 'node:fs/promises';
@@ -9,8 +10,8 @@ import {openWorkspace, browseDirectories} from '../local/onboarding.mjs';
 const workspace = await openWorkspace();
 const origin = runtimeOrigin(), port = Number(new URL(origin).port);
 const agentHeaders = {origin, 'content-type': 'application/json', 'oai-authenticated-user-id': 'local-owner', 'oai-authenticated-user-email': 'owner@example.test'};
-const environment = () => ({DB: workspace.store, OWNER_EMAIL: 'owner@example.test', OPENAI_API_KEY: process.env.OPENAI_API_KEY, OPENAI_MODEL: process.env.OPENAI_MODEL, AGENT_RUNTIME: {appRoot: workspace.paths.appRoot, nodePath: process.execPath, runningInBackground: process.env.CAREER_HUB_SERVICE === 'launchd'}});
-let submissions, submissionTimer;
+const environment = () => ({DB: workspace.store, recruitingConsumer:recruiting, OWNER_EMAIL: 'owner@example.test', OPENAI_API_KEY: process.env.OPENAI_API_KEY, OPENAI_MODEL: process.env.OPENAI_MODEL, AGENT_RUNTIME: {appRoot: workspace.paths.appRoot, nodePath: process.execPath, runningInBackground: process.env.CAREER_HUB_SERVICE === 'launchd'}});
+let submissions, recruiting, submissionTimer;
 function startConsumer() {
   if (submissions || !workspace.store) return;
   submissions = createSubmissionConsumer({root: workspace.paths.dataRoot, save: async payload => {
@@ -21,7 +22,8 @@ function startConsumer() {
     if (!r.ok) throw Object.assign(Error('Submission readback failed.'), {status: r.status});
     return (await r.json()).snapshot.applications.find(a => a.id === id);
   }, onError: e => console.error('Submission sync:', e.message)});
-  const drain = () => submissions.drain().catch(e => console.error('Submission sync:', e.message));
+  recruiting=createRecruitingConsumer({store:workspace.store,consume:p=>commitRecruitingScan(workspace.store,p,async e=>{const r=await localApi(new Request(origin+'/api/event',{method:'POST',headers:agentHeaders,body:JSON.stringify(e)}),environment());const saved=await r.json();if(!r.ok)throw Object.assign(Error(saved.error||'Recruiting save failed.'),{status:r.status});return saved;}),onError:e=>console.error('Recruiting sync:',e.status?e.message:'Temporary save failure')});
+  const drain = () => {submissions.drain().catch(e => console.error('Submission sync:', e.message));recruiting.drain().catch(()=>{});};
   drain(); submissionTimer = setInterval(drain, 2000); submissionTimer.unref();
 }
 const server = http.createServer(async (incoming, outgoing) => {

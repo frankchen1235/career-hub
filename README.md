@@ -12,10 +12,10 @@ Every application and recruiting event in these screenshots and bundled fixtures
 
 ## What you can do
 
-- **Manage your search:** application records, recruiting milestones, analysis, reviewed imports and spreadsheet exports.
+- **Manage your search:** application records, recruiting milestones, role/industry/channel analysis, reviewed imports and spreadsheet exports.
 - **Keep materials together:** registered resume versions, attachments, interview preparation and take-home briefs.
 - **Connect an agent:** a bundled workflow, private profile templates, CLI and optional stdio MCP adapter.
-- **Track verified outcomes:** version checks, retry-safe writes, a durable submission queue and readback receipts.
+- **Track verified outcomes:** version checks, retry-safe writes, durable submission/mail queues, readback receipts and campaign-specific mailbox catch-up.
 - **Keep data outside the code:** update the program without replacing your workspace; optionally run it as a macOS background service.
 
 <details>
@@ -57,6 +57,12 @@ Open the generated `outputs/CareerHub.html`. Keep its generated `LICENSE` and `T
 Choose one or more resume directions before uploading a PDF. These are your organizational labels; Career Hub does not automatically assess the PDF. You can edit directions from Resumes without changing the PDF version or any past application reference. Older labels remain visible for you to review. Delete unused versions to Recently deleted, or archive versions referenced by applications. Both can be restored; stored PDFs and historical references are retained.
 
 Job categories are separate: AI, machine learning, data science, data engineering, data / business analytics, software engineering, and other / unclassified. One resume may suit several categories. Your agent must compare the actual resume and job requirements rather than deciding fit from labels alone.
+
+## Job-search channels
+
+Filter Applications by LinkedIn, Handshake, Indeed, Glassdoor, Wellfound, ZipRecruiter, Company website, Referral, Recruiter, Other or Unknown. Analysis includes **By channel**, a channel filter, OA invitation/completion rates, phone/live-interview rates, date filters, drill-down and CSV export. Counts use eligible applications; historical milestones remain counted after closure. Small samples are labeled and observed differences do not establish platform effectiveness.
+
+Channels are separate from the submitting actor and ATS vendor. Original source text stays intact. Historical sources are interpreted for display without a data migration; ambiguous/custom sources remain Other and missing/actor/ATS-only sources remain Unknown. Confirm a channel in the application form when needed. Explicit channel corrections survive later imports.
 
 ## Workspace settings
 
@@ -160,7 +166,9 @@ Application receipts do not advance recruiting milestones. A latest linked rejec
 
 **Add email** stores a minimized excerpt for review; it requires the actual received timestamp. Connected agents can use the existing event API/MCP interface. Event timestamps (`receivedAt`, `scheduledAt`, `endsAt`, `dueAt`) require ISO instants with an explicit timezone; unclear wording belongs in `dateNote`. Intentional event edits require the current `expectedVersion`; repeating an existing event without it returns the saved record. `threadId` is retained alongside `messageId`.
 
-Automatic Gmail scans, checkpointed cloud synchronization, and mailbox scheduling are not included in this edition. Refreshing the workspace reads saved records; it does not check the mailbox.
+Campaign-specific **verified mailbox writeback and catch-up** are available through `get_recruiting_sync_status`, `configure_recruiting_sync`, `submit_recruiting_scan`, and `retry_recruiting_scan`. Choose an initial baseline in the Inbox, then ask your authorized connected agent to run the displayed task. The agent reads Gmail read-only; Career Hub validates and retains each complete scan, reads events/checkpoints back, and retries pending writebacks after interruptions. Only verified receipts count as success. Catch-up uses 48 hours of overlap and contiguous windows; conflicts keep the previous checkpoint and preserve user edits.
+
+The program stores no mailbox credentials, installs no scan schedule and exposes no Internet-facing cloud bridge. Cloud agents require their own separately secured MCP connection. Workspace refresh reads saved records; it does not check Gmail. Local receipt verification confirms persistence of an agent-reported complete review, not an independent audit of Gmail pagination. See [mail synchronization and recovery](docs/RECRUITING-SYNC.md).
 
 ## License
 

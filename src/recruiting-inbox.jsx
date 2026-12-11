@@ -1,9 +1,10 @@
+import {MailboxSyncCard} from './mailbox-sync.jsx';
 import React, {useEffect, useState} from 'react';
 import {formatWorkspaceDate} from '../shared/workspace-settings.mjs';
 import {useWorkspaceTime} from './workspace-settings.jsx';
 import {recruitingTabs, recruitingLabels, recruitingGroups, recruitingKind, reviewReasons, pastReason, liveReady} from '../server/recruiting-inbox.mjs';
 
-export function RecruitingInbox({events, applications=[], filter, onFilter, onAdd, onReview, onPractice}) {
+export function RecruitingInbox({events, applications=[], filter, onFilter, onAdd, onReview, onPractice,mailboxSync,selectedCampaign,request}) {
   const {timeZone}=useWorkspaceTime();
   const [now,setNow]=useState(Date.now());
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return()=>clearInterval(timer);},[]);
@@ -11,15 +12,15 @@ export function RecruitingInbox({events, applications=[], filter, onFilter, onAd
   const byId=new Map(applications.map(a=>[a.id,a]));
   const time=value=>formatWorkspaceDate(value,timeZone,{long:true,time:true});
   return <>
-    <section className="panel recruiting-source" aria-label="Recruiting mail source">
+    {mailboxSync?<MailboxSyncCard sync={mailboxSync} selectedCampaign={selectedCampaign} request={request}/>:<section className="panel recruiting-source" aria-label="Recruiting mail source">
       <div><strong>Reviewed recruiting mail</strong><p>Add an email below, or ask your connected agent to review recruiting mail and save the relevant records.</p></div>
       <p className="quiet">Automatic mailbox checks are not configured in this edition. Workspace refresh reads saved records and does not scan your mailbox. Dates use {timeZone}.</p>
-    </section>
+    </section>}
     <div className="interview-tabs recruiting-tabs" role="group" aria-label="Recruiting email filters">
       {recruitingTabs.map(([key,label])=><button key={key} className={filter===key?'active':''} aria-pressed={filter===key} onClick={()=>onFilter(key)}>{label}<span>{groups[key].length}</span></button>)}
       <button className="secondary" onClick={onAdd}>+ Add email</button>
     </div>
-    <p className="quiet recruiting-help">Type tabs show current items. Past appointments includes ended interviews and expired assessment deadlines; passing a date does not prove completion. Needs review also includes past items with an uncertain format or application match. Unmatched records appear in every campaign until reviewed.</p>
+    <p className="quiet recruiting-help">Type tabs show current items. Past appointments includes ended interviews and expired assessment deadlines; passing a date does not prove completion. Needs review also includes past items with an uncertain format or application match. Scanned unmatched records keep their campaign; older records without a campaign remain visible across campaigns.</p>
     <div className="event-list">{rows.map(e=>{
       const reasons=reviewReasons(e), past=pastReason(e,now), kind=recruitingKind(e), app=byId.get(e.applicationId);
       return <article className="panel event-card" key={e.id}>

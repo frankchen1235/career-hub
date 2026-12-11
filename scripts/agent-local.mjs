@@ -1,3 +1,5 @@
+import {JsonStore} from '../local/json-store.mjs';
+import {enqueueRecruitingScan,recruitingSyncStatus} from '../local/recruiting-sync.mjs';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {resolveRuntimePaths, runtimeOrigin, runtimeRequest, agentFilePath} from '../local/runtime-paths.mjs';
@@ -10,7 +12,28 @@ const routes = {save: '/api/applications/save', progress: '/api/progress', assig
 try {
   const paths = resolveRuntimePaths();
   const root = paths.dataRoot, origin = runtimeOrigin();
-  if (command === 'sync-status') {
+  if(['mail-status','mail-submit','mail-retry','mail-configure'].includes(command)){
+    const store=new JsonStore(root);
+    if(command==='mail-status')console.log(JSON.stringify(await recruitingSyncStatus(store,{requestId:get('--request-id')||undefined,campaign:get('--campaign')||undefined}),null,2));
+    else{
+      let payload,endpoint;
+      if(command==='mail-retry'){if(!get('--request-id'))throw Error('--request-id is required.');payload={requestId:get('--request-id')};endpoint='/api/recruiting/retry';}
+      else{
+        if(!get('--input'))throw Error('--input is required.');
+        payload=JSON.parse(await readFile(agentFilePath(paths,get('--input')),'utf8'));
+        if(command==='mail-submit'){await enqueueRecruitingScan(store,payload);payload={requestId:payload.requestId};endpoint='/api/recruiting/retry';}
+        else endpoint='/api/recruiting/configure';
+      }
+      try{
+        const response=await runtimeRequest(paths,origin,endpoint,{method:'POST',headers:{origin,'content-type':'application/json','x-career-hub-agent-transport':'cli'},body:JSON.stringify(payload)}),result=await response.json();
+        if(!response.ok)throw Error(result.error||'Mailbox operation failed.');
+        console.log(JSON.stringify(result,null,2));if(result.state&&result.state!=='verified')process.exitCode=result.state==='pending'?2:1;
+      }catch(e){
+        if(command==='mail-submit'||command==='mail-retry'){const receipt=await recruitingSyncStatus(store,{requestId:payload.requestId});console.log(JSON.stringify({...receipt,reason:receipt.reason||e.message}));process.exitCode=receipt.state==='pending'?2:1;}
+        else throw e;
+      }
+    }
+  } else if (command === 'sync-status') {
     console.log(JSON.stringify(await submissionStatus(root, get('--request-id')), null, 2));
   } else {
     if (!['workspace', 'health', 'settings', 'connection', 'agent-context', 'agent-verify', ...Object.keys(routes)].includes(command)) throw Error('Commands: workspace [--output file], health, settings, connection, agent-context, agent-verify --code CODE, sync-status [--request-id id], ' + Object.keys(routes).join(', ') + ' --input request.json');

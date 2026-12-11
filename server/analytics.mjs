@@ -1,3 +1,4 @@
+import {applicationChannelLabel} from '../shared/application-channels.mjs';
 // Progress evidence is independent of who submitted an application.
 import industries from '../examples/company-industries.json' with {type:'json'};
 import {JOB_CATEGORIES, categoryLabel, applicationCategory} from '../shared/job-categories.mjs';
@@ -67,7 +68,7 @@ export function applicationProgress(a,events=[],classification={},history={}){
  if(a.submissionState==='needs_manual')current='needs_manual';
  if(a.submissionState==='not_submitted')current='not_submitted';
  const industry=a.companyIndustry&&a.companyIndustry!=='Unknown'?{name:a.companyIndustry,source:a.companyIndustrySource||''}:industryFor(a);
- return {id:a.id,application:a,current,...flags,role:classification.roleCategory||roleCategory(a),industry:classification.industry||industry.name,industrySource:classification.industry?classification.source:industry.source,classification, evidence,eligible:!['not_submitted','needs_manual'].includes(current),phase:flags.interview||flags.phoneScreen?'late':'early'};
+ return {id:a.id,application:a,channel:applicationChannelLabel(a),current,...flags,role:classification.roleCategory||roleCategory(a),industry:classification.industry||industry.name,industrySource:classification.industry?classification.source:industry.source,classification, evidence,eligible:!['not_submitted','needs_manual'].includes(current),phase:flags.interview||flags.phoneScreen?'late':'early'};
 }
 export function analyzeApplications(apps,events=[],classifications=[],history={}){
  const byId=new Map(classifications.map(c=>[c.id,c]));const rows=apps.map(a=>applicationProgress(a,events,byId.get(a.id),history[a.id]));const eligible=rows.filter(r=>r.eligible);
@@ -76,7 +77,7 @@ export function analyzeApplications(apps,events=[],classifications=[],history={}
 }
 export function conversionGroups(rows,dimension='role'){
  const groups=new Map();for(const r of rows.filter(x=>x.eligible)){const name=r[dimension];if(!groups.has(name))groups.set(name,{name,n:0,oaInvited:0,oaCompleted:0,phoneScreen:0,interview:0,oaCompletedToPhone:0});const g=groups.get(name);g.n++;for(const k of milestoneKeys)g[k]+=Number(r[k]);g.oaCompletedToPhone+=Number(r.oaCompleted&&r.phoneScreen);}
- return [...groups.values()].map(g=>({...g,oaRate:g.oaInvited/g.n,phoneRate:g.phoneScreen/g.n,interviewRate:g.interview/g.n,oaToPhoneRate:g.oaCompleted?g.oaCompletedToPhone/g.oaCompleted:null}));
+ return [...groups.values()].map(g=>({...g,oaRate:g.oaInvited/g.n,oaCompletedRate:g.oaCompleted/g.n,phoneRate:g.phoneScreen/g.n,interviewRate:g.interview/g.n,oaToPhoneRate:g.oaCompleted?g.oaCompletedToPhone/g.oaCompleted:null}));
 }
 
 export function retainProgressHistory(current,next){

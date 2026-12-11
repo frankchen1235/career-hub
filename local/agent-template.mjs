@@ -27,6 +27,7 @@ export async function templateFiles(appRoot = APP_ROOT) {
   return {name: TEMPLATE_NAME, root, digest: hash.digest('hex'), entries};
 }
 export async function workflowSection(section = 'overview', appRoot = APP_ROOT) {
+  if(section==='mailbox'){const file=path.join(appRoot,'docs','RECRUITING-SYNC.md');if((await lstat(file)).isSymbolicLink())throw Error('Mailbox workflow must be a regular source file.');const text=await readFile(file,'utf8');return {name:TEMPLATE_NAME,section,text,digest:createHash('sha256').update(text).digest('hex'),availableSections:[...Object.keys(WORKFLOW_SECTIONS),'mailbox']};}
   const file = Object.hasOwn(WORKFLOW_SECTIONS, section) && WORKFLOW_SECTIONS[section];
   if (!file) throw Object.assign(Error('Choose overview, applications, followups or tracking.'), {status: 400});
   const template = await templateFiles(appRoot);
