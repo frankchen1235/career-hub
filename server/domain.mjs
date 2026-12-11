@@ -1,3 +1,4 @@
+import {liveReady,pastReason} from './recruiting-inbox.mjs';
 export const stages = ['submitted','application_viewed','action_required','assessment_requested','interview_requested','interview_scheduled','offer_received','rejected','withdrawn','closed','unknown'];
 export const stageLabels = {submitted:'Applied',application_viewed:'Viewed',action_required:'Action needed',assessment_requested:'Assessment',interview_requested:'Interview invited',interview_scheduled:'Interview scheduled',offer_received:'Offer',rejected:'Rejected',withdrawn:'Withdrawn',closed:'Closed',unknown:'Unspecified'};
 export function stage(raw='') {
@@ -27,8 +28,8 @@ export function classifyEmail(subject='',body='') {
   if(/online assessment|complete.{0,30}(?:assessment|coding challenge)|hackerrank|codesignal|测评|在线笔试/.test(t)) return {format:'assessment',eligible:false,reason:'Standalone assessment instructions.'};
   return {format:'unknown',eligible:false,reason:'The format is unclear. Review the instructions before preparing a live mock.'};
 }
-export function eligibleEvent(e){return e.format==='live'&&e.matchState==='linked'&&!['canceled','completed','rejected','closed'].includes(e.state);}
-export function isPast(e,now=Date.now()){return !!e.scheduledAt&&new Date(e.scheduledAt).getTime()<now;}
+export function eligibleEvent(e,now=Date.now()){return liveReady(e,now);}
+export function isPast(e,now=Date.now()){return !!pastReason(e,now);}
 export function topicFor(a,focus='technical') {
   if(focus!=='technical')return focus;
   const s=(a.label+' '+a.resumeDirection).toLowerCase();

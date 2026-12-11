@@ -9,7 +9,7 @@ import {openWorkspace, browseDirectories} from '../local/onboarding.mjs';
 const workspace = await openWorkspace();
 const origin = runtimeOrigin(), port = Number(new URL(origin).port);
 const agentHeaders = {origin, 'content-type': 'application/json', 'oai-authenticated-user-id': 'local-owner', 'oai-authenticated-user-email': 'owner@example.test'};
-const environment = () => ({DB: workspace.store, OWNER_EMAIL: 'owner@example.test', OPENAI_API_KEY: process.env.OPENAI_API_KEY, OPENAI_MODEL: process.env.OPENAI_MODEL, AGENT_RUNTIME: {appRoot: workspace.paths.appRoot, nodePath: process.execPath}});
+const environment = () => ({DB: workspace.store, OWNER_EMAIL: 'owner@example.test', OPENAI_API_KEY: process.env.OPENAI_API_KEY, OPENAI_MODEL: process.env.OPENAI_MODEL, AGENT_RUNTIME: {appRoot: workspace.paths.appRoot, nodePath: process.execPath, runningInBackground: process.env.CAREER_HUB_SERVICE === 'launchd'}});
 let submissions, submissionTimer;
 function startConsumer() {
   if (submissions || !workspace.store) return;

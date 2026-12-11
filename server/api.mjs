@@ -11,7 +11,7 @@ function str(s,max=20000){return typeof s==='string'?s.slice(0,max):'';}
 function requireDb(env){if(!env.DB)fail('Persistent storage is unavailable. Your changes were not saved.',503);return env.DB;}
 function identity(req,env){const uid=req.headers.get('oai-authenticated-user-id');const email=req.headers.get('oai-authenticated-user-email');if(!uid||!email)fail('Sign in to open your workspace.',401);if(email.toLowerCase()!==(env.OWNER_EMAIL||'owner@example.test').toLowerCase())fail('This workspace belongs to another account.',403);return 'workspace-owner';}
 async function currentSnapshot(db,owner){return (db?await getDoc(db,owner,'snapshot','current'):null)??{...snapshotSeed,_version:0};}
-async function allEvents(db,owner){const stored=db?await listDocs(db,owner,'event'):[];if(db?.storage==='json')return stored.sort((a,b)=>b.receivedAt.localeCompare(a.receivedAt));return [...new Map([...eventSeed,...stored].map(e=>[e.id,e])).values()].sort((a,b)=>b.receivedAt.localeCompare(a.receivedAt));}
+async function allEvents(db,owner){const stored=db?await listDocs(db,owner,'event'):[];if(db?.storage==='json')return stored.sort((a,b)=>b.receivedAt.localeCompare(a.receivedAt));return [...new Map([...eventSeed.map(e=>({...e,_version:0})),...stored].map(e=>[e.id,e])).values()].sort((a,b)=>b.receivedAt.localeCompare(a.receivedAt));}
 async function application(db,owner,id){const s=await currentSnapshot(db,owner);return s.applications.find(a=>a.id===id)??fail('Application not found.',404);}
 function validateSnapshot(p){
  if(!Array.isArray(p.applications)||!p.applications.length||p.applications.length>5000)fail('Import must contain 1–5,000 applications.');
@@ -22,10 +22,14 @@ function validateSnapshot(p){
 async function saveEvent(db,owner,p){
  if(!p.id||!p.subject)fail('An event ID and subject are required.');
  const old=await getDoc(db,owner,'event',p.id);if(old&&p.expectedVersion===undefined)return old;
+ p={...old,...p};
+ const date=(key)=>{const value=p[key];if(!value)return null;if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d\d:\d\d)$/.test(value)||!Number.isFinite(Date.parse(value)))fail(key+' requires an ISO timestamp with an explicit timezone. Keep unclear wording in dateNote.');return new Date(value).toISOString();};
+ const scheduledAt=date('scheduledAt'),endsAt=date('endsAt'),dueAt=date('dueAt'),receivedAt=date('receivedAt')||new Date().toISOString();
+ if(scheduledAt&&endsAt&&Date.parse(endsAt)<Date.parse(scheduledAt))fail('Appointment end cannot precede its start.');
  const forms=['live','recorded','automated','assessment','unknown','other'];let appId=str(p.applicationId,120);if(appId)await application(db,owner,appId);
- const e={id:str(p.id,150),messageId:str(p.messageId,100),company:str(p.company,200),role:str(p.role,300),applicationId:appId,suggestedApplicationId:str(p.suggestedApplicationId,120),subject:str(p.subject,400),excerpt:str(p.excerpt,1800),format:forms.includes(p.format)?p.format:'unknown',matchState:appId&&p.matchState==='linked'?'linked':'review',state:['invited','scheduled','completed','canceled','closed','rejected'].includes(p.state)?p.state:'invited',scheduledAt:p.scheduledAt&&Number.isFinite(Date.parse(p.scheduledAt))?new Date(p.scheduledAt).toISOString():null,receivedAt:Number.isFinite(Date.parse(p.receivedAt))?new Date(p.receivedAt).toISOString():new Date().toISOString(),reason:str(p.reason,1200),dateNote:str(p.dateNote,600),source:p.source==='manual'?'manual':'agent_reviewed'};
- if(p.assessmentType==='take_home')e.assessmentType='take_home';
- if(['phone_screen','interview'].includes(p.stage))e.stage=p.stage;
+ const e={id:str(p.id,150),messageId:str(p.messageId,100),threadId:str(p.threadId,100),company:str(p.company,200),role:str(p.role,300),applicationId:appId,suggestedApplicationId:str(p.suggestedApplicationId,120),subject:str(p.subject,400),excerpt:str(p.excerpt,1800),format:forms.includes(p.format)?p.format:'unknown',matchState:appId&&p.matchState==='linked'?'linked':'review',state:['received','invited','scheduled','completed','canceled','closed','rejected','expired'].includes(p.state)?p.state:'invited',scheduledAt,endsAt,dueAt,receivedAt,reason:str(p.reason,1200),dateNote:str(p.dateNote,600),source:p.source==='manual'?'manual':'agent_reviewed'};
+ if(p.format==='assessment'&&p.assessmentType==='take_home')e.assessmentType='take_home';
+ if(p.format==='live'&&['phone_screen','interview'].includes(p.stage))e.stage=p.stage;
  return putDoc(db,owner,'event',e.id,e,p.expectedVersion??0);
 }
 async function saveClassification(db,owner,p){
@@ -68,7 +72,11 @@ export async function handleApi(req,env){
   let owner;
   if(servicePath){if(env.PRIVATE_AGENT_SYNC!=='enabled')fail('Private agent service access is not enabled.',403);if(req.headers.get('oai-authenticated-user-id'))identity(req,env);owner='workspace-owner';}
   else owner=identity(req,env);
-  if(req.method==='POST'&&path!=='/mcp'){const origin=req.headers.get('origin');if(!servicePath&&origin!==u.origin)fail('Invalid request origin.',403);if(!req.headers.get('content-type')?.startsWith('application/json'))fail('JSON is required.',415);}
+  // Browser Request objects strip the forbidden Origin header in the isolated
+  // offline demo. Only that in-browser adapter may omit it; live servers retain
+  // the same-origin requirement, and explicit foreign origins are still denied.
+  const offlineRequest=env.OFFLINE_PREVIEW===true&&['indexeddb','session'].includes(env.OFFLINE_STORAGE);
+  if(req.method==='POST'&&path!=='/mcp'){const origin=req.headers.get('origin');if(!servicePath&&origin!==u.origin&&!(offlineRequest&&!origin))fail('Invalid request origin.',403);if(!req.headers.get('content-type')?.startsWith('application/json'))fail('JSON is required.',415);}
   if(path==='/api/agent/workspace'&&req.method==='GET'){const db=requireDb(env);return json({snapshot:await currentSnapshot(db,owner),events:await allEvents(db,owner),classifications:await listDocs(db,owner,'classification')});}
   if(path==='/api/agent/sync'&&req.method==='POST'){const input=await body(req),db=requireDb(env);return json(await synchronizeTracker({db,owner,input,current:await currentSnapshot(db,owner),validate:validateSnapshot}));}
   if(path==='/api/revision'&&req.method==='GET'){const snapshot=await currentSnapshot(env.DB,owner);return json(await revisionManifest(env.DB,owner,snapshot));}

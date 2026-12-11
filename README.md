@@ -62,6 +62,8 @@ Job categories are separate: AI, machine learning, data science, data engineerin
 
 Open **Settings** in the local app to name your workspace, choose a timezone and region, add campaigns and select a default. Calendar dates remain unchanged; timestamp displays follow the selected timezone. Existing applications are never relabeled by a default change. See [settings and verification](docs/WORKSPACE-SETTINGS.md).
 
+Manual handoffs can be removed with a reason (position filled, posting closed/canceled, or no longer pursuing), then restored from **Removed from queue**. The record, campaign, PDF reference and history are retained, and removal does not count as a submission or employer rejection. When confirming a manual submission, an empty application date defaults to today in the saved workspace timezone; you can change it to the actual day. Explicit confirmation is still required. Same-day applications sort by latest update in both the list and overview.
+
 ## How the agent fits
 
 The model and skill handle interpretation, matching and workflow decisions. CLI/API code validates and persists the resulting operations. The host provides the model, browser, upload tools, connected mailbox and candidate authorization; Career Hub does not bundle those accounts or sessions.
@@ -122,7 +124,7 @@ See [agent setup](docs/AGENT-SKILL.md) and [integration contracts](docs/AGENT-IN
 
 ## Background service and data upgrades
 
-After initialization, macOS users can opt in with `npm run service:install`. Then use `service:status`, `service:stop`, `service:start`, `service:restart` or `service:uninstall`. Logs stay under the private data root. The installer verifies registration and application health; the Mac must remain awake and logged in. Building or initializing the project does not install a service.
+After initialization, macOS users can open **Settings → Run Career Hub at login** for status and a copyable installation command, double-click `Install-CareerHub-Service.command`, or run `npm run service:install`. Install once, wait for verified success, then close Terminal. It starts at Mac sign-in. Then use `service:status`, `service:stop`, `service:start`, `service:restart` or `service:uninstall`. Logs stay under the private data root. The installer verifies registration and application health; the Mac must remain awake and logged in. Building or initializing the project does not install a service. See [background setup](docs/BACKGROUND-SERVICE.md).
 
 For an older **product copy** containing `data/2026-fall/`, stop its server and publishers and run `npm run data:migrate`. Migration verifies the copied files and retains the source; it does not select another personal workspace automatically. See [storage and recovery](docs/DATA-STORAGE.md).
 
@@ -147,6 +149,18 @@ The privacy audit checks source and generated HTML for common identifiers and se
 - Browser, ATS, mailbox and agent-host compatibility must be verified per setup. No universal compatibility is claimed.
 - Guided interview practice works without a model. AI practice needs separately configured process environment settings; the service installer does not put API keys in its plist.
 - The optional background installer is macOS-specific. The welcome and connection guides configure local data and generate agent-host instructions. Applying host configuration and connecting external accounts remain user-controlled; release packaging remains future work.
+
+## Recruiting inbox
+
+Open **Recruiting inbox** to review all follow-ups, OA / assessments, recorded or AI screening, recruiter phone screens, human interviews, records needing review, past appointments, and other updates. Campaign filtering follows the selected workspace campaign; unmatched records remain visible until the exact employer and role are confirmed.
+
+Cards retain the received time, short excerpt, source message, appointment start/end, deadline, uncertain date wording, and review notes. Dates display in the workspace timezone. Review records to confirm a match, format, stage, or explicit completion. Only current, uniquely linked human invitations offer **Prepare & practice**. Ended appointments and elapsed deadlines move into Past without changing the saved completion state. Ambiguous past records also stay in Needs review.
+
+Application receipts do not advance recruiting milestones. A latest linked rejection or closure closes the derived current stage while retaining earlier OA and interview evidence; explicit user stage corrections remain authoritative. Linked, invited take-home projects with actual instructions create a brief once, preserving their evidenced deadline and existing task edits.
+
+**Add email** stores a minimized excerpt for review; it requires the actual received timestamp. Connected agents can use the existing event API/MCP interface. Event timestamps (`receivedAt`, `scheduledAt`, `endsAt`, `dueAt`) require ISO instants with an explicit timezone; unclear wording belongs in `dateNote`. Intentional event edits require the current `expectedVersion`; repeating an existing event without it returns the saved record. `threadId` is retained alongside `messageId`.
+
+Automatic Gmail scans, checkpointed cloud synchronization, and mailbox scheduling are not included in this edition. Refreshing the workspace reads saved records; it does not check the mailbox.
 
 ## License
 

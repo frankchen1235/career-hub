@@ -85,7 +85,7 @@ export async function manageService(action, {root, dataRoot, nodePath = process.
   if (['stop', 'uninstall'].includes(action)) {
     if (loaded) command('/bin/launchctl', ['bootout', target]);
     if (action === 'uninstall' && prior) await unlink(plist);
-    console.log(action === 'stop' ? 'Career Hub 后台服务已停止，登录自启配置保留。' : 'Career Hub 后台服务已卸载，所有申请和简历数据保留。');
+    console.log(action === 'stop' ? 'Career Hub background service stopped. Login startup is still configured.' : 'Career Hub background service uninstalled. Applications and resumes are retained.');
     return;
   }
   if (!['install', 'restart', 'start'].includes(action)) throw Error('Commands: install, status, start, stop, restart, uninstall, preview.');
@@ -136,7 +136,7 @@ export async function manageService(action, {root, dataRoot, nodePath = process.
     const receipt = {installed: true, label: serviceLabel, plist, nodePath, root, dataRoot, port, verifiedAt: new Date().toISOString(), pid: ready.pid};
     await mkdir(path.join(dataRoot, '.local/service'), {recursive: true, mode: 0o700});
     await writeFile(path.join(dataRoot, '.local/service/installation.json'), JSON.stringify(receipt, null, 2) + '\n', {mode: 0o600});
-    console.log('\nCareer Hub 后台服务安装并验证成功。可以关闭 Terminal。\nhttp://127.0.0.1:' + port + '\n登录 Mac 后自动启动；agent 的已确认投递队列会自动处理。');
+    console.log('\nCareer Hub background service installed and verified successfully. You can close Terminal.\nhttp://127.0.0.1:' + port + '\nStarts automatically when you sign in to your Mac; confirmed submission requests continue to synchronize.');
   } catch (e) {
     if (registered) command('/bin/launchctl', ['bootout', target], true);
     if (replaced && prior) {

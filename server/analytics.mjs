@@ -31,6 +31,7 @@ export function industryFor(a){
  return match?{name:match.industry,source:match.source,method:'Company website'}:{name:'Unknown',source:'',method:'Needs classification'};
 }
 function eventEvidence(e){
+ if(e.format==='other')return {current:'no_followup'};
  const f={};if(e.assessmentType==='take_home')return {current:e.state==='completed'?'take_home_submitted':'take_home'};if(e.format==='assessment'){f.oaInvited=true;if(e.state==='completed')f.oaCompleted=true;return {...f,current:e.state==='completed'?'oa_completed':'oa_invited'};}
  if(['recorded','automated'].includes(e.format))return {current:'recorded'};
  if(e.format==='live'){
@@ -61,6 +62,8 @@ export function applicationProgress(a,events=[],classification={},history={}){
  }
  if(current==='phone_screen'&&flags.oaCompleted)current='phone_after_oa';
  if((current==='interview'&&!flags.interview)||(['phone_screen','phone_after_oa'].includes(current)&&!flags.phoneScreen)||(['oa_invited','oa_pending','oa_completed'].includes(current)&&!flags.oaInvited)||(current==='oa_completed'&&!flags.oaCompleted))current='review';
+ const latestSignal=events.filter(e=>e.applicationId===a.id&&e.matchState==='linked'&&(e.format!=='other'||['rejected','closed'].includes(e.state))).sort((a,b)=>(Date.parse(b.receivedAt)||0)-(Date.parse(a.receivedAt)||0))[0];
+ if(latestSignal&&['rejected','closed'].includes(latestSignal.state)&&(!classification.currentStage||classification.currentStage==='auto'))current='closed';
  if(a.submissionState==='needs_manual')current='needs_manual';
  if(a.submissionState==='not_submitted')current='not_submitted';
  const industry=a.companyIndustry&&a.companyIndustry!=='Unknown'?{name:a.companyIndustry,source:a.companyIndustrySource||''}:industryFor(a);

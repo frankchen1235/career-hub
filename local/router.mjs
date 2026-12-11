@@ -1,10 +1,22 @@
+import {backgroundServiceStatus} from './background-service.mjs';
 import {JOB_CATEGORIES, JOB_CATEGORY_LABELS, RESUME_MATCHING_GUIDANCE} from '../shared/job-categories.mjs';
 import {handleApi} from '../server/api.mjs';
 import {candidateSettings, saveCandidateSettings} from './candidate-settings.mjs';
 import {agentConnectionStatus, connectionPlan, beginAgentCheck, getAgentContext, reportAgentCapabilities} from './agent-connection.mjs';
 import {workflowSection, templateArchive} from './agent-template.mjs';
 import {saveApplication,recordProgress,createAssignment,updateAssignment,prepareInterview,previewImport,commitImport,addResume,updateResumeDirections,changeResumeStatus,saveAttachment,exportWorkspace} from './operations.mjs';
-async function persistEvent(req,env,p){const r=await handleApi(new Request(new URL('/api/event',req.url),{method:'POST',headers:req.headers,body:JSON.stringify(p)}),env);if(!r.ok)return r;const event=await r.json();if(event.assessmentType==='take_home'&&event.matchState==='linked'&&event.applicationId&&event.state==='invited'){const state=await env.DB.read();const a=state.applications.applications.find(a=>a.id===event.applicationId);await createAssignment(env.DB,{requestId:'take-home-'+event.id.replace(/[^\w:-]/g,'_').slice(0,120),applicationId:a.id,expectedVersion:a._version,confirmedTakeHome:true,title:event.subject,instructions:event.excerpt,evidence:event.reason||event.subject,messageId:event.messageId||event.id,receivedAt:event.receivedAt});}return Response.json(event);}
+async function persistEvent(req,env,p){
+ const r=await handleApi(new Request(new URL('/api/event',req.url),{method:'POST',headers:req.headers,body:JSON.stringify(p)}),env);
+ if(!r.ok)return r;
+ const event=await r.json();
+ if(event.format==='assessment'&&event.assessmentType==='take_home'&&event.matchState==='linked'&&event.applicationId&&event.state==='invited'&&event.excerpt.trim()){
+  const state=await env.DB.read(),a=state.applications.applications.find(a=>a.id===event.applicationId);
+  const messageId=event.messageId||event.id;
+  // An event retry must not recreate a task or overwrite a user's assignment edits.
+  if(!a.assignments?.some(task=>task.messageId===messageId))await createAssignment(env.DB,{requestId:'take-home-'+event.id.replace(/[^\w:-]/g,'_').slice(0,120),applicationId:a.id,expectedVersion:a._version,confirmedTakeHome:true,title:event.subject,instructions:event.excerpt,evidence:event.reason||event.subject,messageId,receivedAt:event.receivedAt,dueAt:event.dueAt});
+ }
+ return Response.json(event);
+}
 const json=(x,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const operations={'/api/applications/save':saveApplication,'/api/progress':recordProgress,'/api/assignments/create':createAssignment,'/api/assignments/update':updateAssignment,'/api/preparation/create':prepareInterview,'/api/import/commit':commitImport,'/api/resumes/add':addResume,'/api/resumes/directions':updateResumeDirections,'/api/resumes/status':changeResumeStatus,'/api/attachments/add':saveAttachment,'/api/export':exportWorkspace};
 const descriptors=[
@@ -36,11 +48,13 @@ const schemas={
 };
 export async function localApi(req,env){const pathname=new URL(req.url).pathname;try{
  const agentRoute=pathname.startsWith('/api/agent-connection')||['/api/agent-context','/api/agent-verify','/api/agent-template'].includes(pathname);
- if(agentRoute||pathname==='/mcp'||pathname==='/api/resumes/status'){
+ if(agentRoute||pathname==='/mcp'||pathname==='/api/resumes/status'||pathname==='/api/background-service'){
   if(!req.headers.get('oai-authenticated-user-id')||req.headers.get('oai-authenticated-user-email')!==(env.OWNER_EMAIL||'owner@example.test'))return json({error:'Sign in to open your workspace.'},401);
   if(req.method==='POST'&&(req.headers.get('origin')!==new URL(req.url).origin||!req.headers.get('content-type')?.startsWith('application/json')))return json({error:'Use a same-origin JSON request.'},403);
  }
  const runtime={...env.AGENT_RUNTIME,origin:new URL(req.url).origin,transport:req.headers.get('x-career-hub-agent-transport')};
+ if(pathname==='/api/background-service'&&req.method==='GET')return json(await backgroundServiceStatus(env.DB,runtime));
+ if(pathname==='/api/background-service')return json({error:'Use the displayed installer command to change login settings.'},405);
  if(pathname==='/api/agent-connection'&&req.method==='GET')return json(await agentConnectionStatus(env.DB,runtime));
  if(pathname==='/api/agent-connection/plan'&&req.method==='POST')return json(await connectionPlan(env.DB,await req.json(),runtime));
  if(pathname==='/api/agent-connection/check'&&req.method==='POST')return json(await beginAgentCheck(env.DB,await req.json(),runtime));
@@ -59,7 +73,7 @@ export async function localApi(req,env){const pathname=new URL(req.url).pathname
  }
  if(['/api/sync','/api/snapshot','/api/agent/sync'].includes(pathname))return json({error:'Local JSON is authoritative. Use the reviewed merge import or per-application save; workbook snapshots cannot replace this workspace.'},409);
  if(pathname==='/api/state'&&req.method==='GET'){const r=await handleApi(req,env);if(!r.ok)return r;const p=await r.json();const s=await env.DB.read();return json({...p,settings:p.snapshot.workspaceSettings,companies:s.companies.companies,resumes:s.resumes.resumes,jobCategories:JOB_CATEGORY_LABELS,resumeMatchingGuidance:RESUME_MATCHING_GUIDANCE,history:s.events,connections:{...p.connections,database:false,storage:'json',local:true,userDataDirectory:env.DB.root,dataDirectory:env.DB.dataDir,excel:'import_export',agent:'local_api',gmail:'agent_bridge',autoRefreshSeconds:15}});}
- if(pathname==='/api/event'&&req.method==='POST')return persistEvent(req,env,await req.json());
+ if(pathname==='/api/event'&&req.method==='POST')return await persistEvent(req,env,await req.json());
  if(pathname==='/api/import/preview'&&req.method==='POST')return json(previewImport(await env.DB.read(),await req.json()));
  if(operations[pathname]&&req.method==='POST')return json(await operations[pathname](env.DB,await req.json()));
  if(pathname==='/api/health'){const settings=await env.DB.getWorkspaceSettings();return json({ok:true,storage:'json',period:settings.activeCampaign,campaigns:settings.campaigns,timeZone:settings.timeZone,directory:env.DB.dataDir});}
